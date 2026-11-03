@@ -205,6 +205,64 @@ defmodule AgolWeb.ScreensaverLiveTest do
     assert render(view) =~ "The board stalled"
   end
 
+  describe "the pattern menu (not stalled)" do
+    test "opens the dialog with its own header while the board keeps running", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/")
+      Game.tick(game(view))
+
+      view |> element("#open-menu") |> render_click()
+
+      assert has_element?(view, "#next-mode h2", "Pick something new")
+      assert render(view) =~ "Diehard is running, generation 1."
+      refute render(view) =~ "The board stalled"
+      refute has_element?(view, "#continue-anyway")
+      assert has_element?(view, "#next-pattern")
+
+      assert :ok = Game.tick(game(view))
+      assert_push_event(view, "board", %{generation: 2})
+      assert has_element?(view, "#next-mode")
+    end
+
+    test "Keep watching and Escape close it without restarting", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/")
+      pid = game(view)
+
+      view |> element("#open-menu") |> render_click()
+      view |> element("#close-menu") |> render_click()
+      refute has_element?(view, "#next-mode")
+
+      view |> element("#open-menu") |> render_click()
+      render_keydown(view, "close_menu", %{"key" => "Escape"})
+      refute has_element?(view, "#next-mode")
+
+      assert game(view) == pid
+    end
+
+    test "Start switches to the chosen pattern right away", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/")
+      old = game(view)
+      ref = Process.monitor(old)
+      Agol.Patterns.upsert_pattern!(%{name: "Block", kind: :rle, rle: "x = 2, y = 2\n2o$2o!"})
+
+      view |> element("#open-menu") |> render_click()
+      view |> form("#next-mode-form", %{mode: "screensaver", pattern: "Block"}) |> render_submit()
+
+      refute has_element?(view, "#next-mode")
+      assert render(view) =~ "Block · generation 0 · 4 cells"
+      assert_receive {:DOWN, ^ref, :process, ^old, :normal}
+    end
+
+    test "a stall while the menu is open shows the stall header", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/")
+      view |> element("#open-menu") |> render_click()
+
+      stall(view)
+
+      assert has_element?(view, "#next-mode h2", "The board stalled")
+      refute has_element?(view, "#close-menu")
+    end
+  end
+
   test "the game stops when the page is closed", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/")
     pid = game(view)

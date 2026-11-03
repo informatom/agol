@@ -1,7 +1,9 @@
 defmodule AgolWeb.ScreensaverLive do
   @moduledoc """
   The screensaver (backlog #002): picks a pattern from the library, lets it
-  run, and asks for the next mode once the board stalls (#014).
+  run, and asks for the next mode once the board stalls (#014). The viewer can
+  also open the same dialog at any time with the button next to the theme
+  switcher; the board keeps running meanwhile.
 
   The board fills the viewer's window (#001). The browser sends its size when
   it connects and again after a resize; a new size applies to the next game.
@@ -24,6 +26,7 @@ defmodule AgolWeb.ScreensaverLive do
         generation: 0,
         live: 0,
         stalled: nil,
+        menu: false,
         detection: true,
         modes: Agol.Modes.list(),
         patterns: [],
@@ -62,8 +65,14 @@ defmodule AgolWeb.ScreensaverLive do
 
   def handle_event("continue", _params, socket) do
     :ok = Game.continue(socket.assigns.game)
-    {:noreply, assign(socket, stalled: nil, detection: false)}
+    {:noreply, assign(socket, stalled: nil, menu: false, detection: false)}
   end
+
+  def handle_event("open_menu", _params, socket),
+    do: {:noreply, assign(socket, menu: true, patterns: load_patterns())}
+
+  # Only the menu can be closed; a stalled board needs a choice.
+  def handle_event("close_menu", _params, socket), do: {:noreply, assign(socket, menu: false)}
 
   @impl true
   def handle_info({:generation, %{generation: generation, board: board, live: live}}, socket) do
@@ -106,6 +115,7 @@ defmodule AgolWeb.ScreensaverLive do
       pattern: pattern.name,
       generation: 0,
       stalled: nil,
+      menu: false,
       detection: true
     )
   end
@@ -160,20 +170,43 @@ defmodule AgolWeb.ScreensaverLive do
           </span>
         </div>
 
-        <div class="absolute top-2 right-2 w-28">
-          <Layouts.theme_toggle />
+        <div class="absolute top-2 right-2 flex items-center gap-2">
+          <button
+            id="open-menu"
+            type="button"
+            class="agol-glow flex p-2 rounded-full border border-base-300 bg-base-200 cursor-pointer hover:border-primary"
+            phx-click="open_menu"
+            title="Choose a pattern"
+            aria-label="Choose a pattern"
+          >
+            <.icon name="tabler-layout-grid" class="size-4" />
+          </button>
+          <div class="w-28">
+            <Layouts.theme_toggle />
+          </div>
         </div>
 
         <div
-          :if={@stalled}
+          :if={@stalled || @menu}
           id="next-mode"
           class="absolute inset-0 flex items-center justify-center bg-base-100/60"
+          phx-window-keydown={!@stalled && "close_menu"}
+          phx-key="Escape"
         >
           <div class="agol-panel bg-base-100 text-base-content rounded-box p-6 space-y-4 max-w-lg max-h-full overflow-y-auto">
-            <h2 class="agol-glow text-lg font-semibold">The board stalled</h2>
-            <p class="agol-prompt">
-              {@stalled.pattern} {stall_text(@stalled.reason)} after {generations(@stalled.generation)}.
-            </p>
+            <%= if @stalled do %>
+              <h2 class="agol-glow text-lg font-semibold">The board stalled</h2>
+              <p class="agol-prompt">
+                {@stalled.pattern} {stall_text(@stalled.reason)} after {generations(
+                  @stalled.generation
+                )}.
+              </p>
+            <% else %>
+              <h2 class="agol-glow text-lg font-semibold">Pick something new</h2>
+              <p class="agol-prompt">
+                {@pattern} is running, generation {@generation}.
+              </p>
+            <% end %>
             <p class="agol-prompt agol-cursor">Choose the next mode:</p>
 
             <form
@@ -240,13 +273,22 @@ defmodule AgolWeb.ScreensaverLive do
                   <.icon name="tabler-player-play" class="size-4" /> Start
                 </button>
                 <button
-                  :if={@stalled.reason != :empty}
+                  :if={@stalled && @stalled.reason != :empty}
                   id="continue-anyway"
                   type="button"
                   class="btn btn-outline"
                   phx-click="continue"
                 >
                   <.icon name="tabler-player-track-next" class="size-4" /> Continue anyway
+                </button>
+                <button
+                  :if={!@stalled}
+                  id="close-menu"
+                  type="button"
+                  class="btn btn-outline"
+                  phx-click="close_menu"
+                >
+                  <.icon name="tabler-x" class="size-4" /> Keep watching
                 </button>
               </div>
             </form>
