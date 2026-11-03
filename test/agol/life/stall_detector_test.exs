@@ -45,6 +45,12 @@ defmodule Agol.Life.StallDetectorTest do
     assert {:stalled, :flat_population, 9} = run(glider, detector, 20)
   end
 
+  test "with the default 200-generation window a glider flies for 199 generations" do
+    glider = Board.from_cells(96, 47, [{1, 0}, {2, 1}, {0, 2}, {1, 2}, {2, 2}])
+    {:ok, detector} = StallDetector.check(StallDetector.new(), glider)
+    assert {:stalled, :flat_population, 199} = run(glider, detector, 300)
+  end
+
   test "flat population respects the tolerance" do
     detector = StallDetector.new(flat_window: 3, flat_tolerance: 0.1, history_size: 0)
 

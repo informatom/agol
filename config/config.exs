@@ -76,7 +76,7 @@ config :agol, :screensaver,
   rule: "B3/S23",
   generations_per_second: 5,
   random_density: 0.25,
-  stall: [history_size: 30, flat_window: 10, flat_tolerance: 0.03]
+  stall: [history_size: 30, flat_window: 200, flat_tolerance: 0.03]
 
 # Configure the endpoint
 config :agol, AgolWeb.Endpoint,

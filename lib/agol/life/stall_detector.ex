@@ -12,7 +12,7 @@ defmodule Agol.Life.StallDetector do
 
   alias Agol.Life.Board
 
-  defstruct history_size: 30, flat_window: 10, flat_tolerance: 0.03, hashes: [], counts: []
+  defstruct history_size: 30, flat_window: 200, flat_tolerance: 0.03, hashes: [], counts: []
 
   @type reason :: :empty | {:repeat, pos_integer()} | :flat_population
   @type t :: %__MODULE__{}

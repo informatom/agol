@@ -23,7 +23,8 @@ Status: decided
 ### #003 – Game modes
 Which modes do we build, and in which order?
 1. **Screensaver** (#002).
-2. **Two-colour placement:** each turn a player places cells in their colour, then the board runs a few generations. Newborn cells take the majority colour of their 3 parents (Immigration rules). Most cells at the end wins. Details: #020 in backlog.
+2. **Five in a row** (2 players, turn by turn): grow cells next to existing ones; first with five in a row wins. No Life algorithm. Details: #020 in backlog.
+- History: the first idea for mode 2 was a two-colour Life game (Immigration rules); replaced by five in a row.
 - Later candidates: shared sandbox, pattern duel, cell-by-cell duel, solo puzzles.
 Status: decided
 
@@ -74,17 +75,22 @@ What happens when every cell is dead, or the board only repeats itself (still li
 - Detection, the board counts as stalled when any of these is true:
   1. **Empty:** no live cells.
   2. **Exact repeat:** the current board matches one of the last N generations (by hash). Catches still lifes and oscillators.
-  3. **Flat population:** the number of live cells stays within 3 % over the last 10 generations, i.e. (max − min) / max ≤ 3 %. Catches slow cases like a lone glider, which on the 190 × 90 torus would take 6,840 generations to repeat exactly.
-- Values for N, 3 % and 10: see #017.
+  3. **Flat population:** the number of live cells stays within 3 % over the last 200 generations (was 10, see #023), i.e. (max − min) / max ≤ 3 %. Catches slow cases like a lone glider, which on the 190 × 90 torus would take 6,840 generations to repeat exactly.
+- Values for N, 3 % and 200: see #017.
 Status: decided
 
 ### #017 – Screensaver tuning values
 All values live in config, so they are easy to change.
 - Random pattern density (#012): **25 %**.
 - Generations per second (#013): **5**.
-- Stall detection (#014): hash history **N = 30** generations; population band **3 % over 10 generations**.
+- Stall detection (#014): hash history **N = 30** generations; population band **3 % over 200 generations** (#023; was 10).
 - Watch for false stalls: a busy board can keep a nearly constant population for 10 generations (2 s at 5/s). If that happens, widen the window or tighten the band.
 Status: decided (revisit after watching it run)
+
+### #023 – Spaceships stall too early
+The flat-population rule stopped a lone Glider after 9 generations.
+- **The population window is now 200 generations** (40 s at 5/s) instead of 10. A lone glider flies for 199 generations before the dialog appears; busy boards are much less likely to be stopped too early.
+Status: decided
 
 ## Architecture
 

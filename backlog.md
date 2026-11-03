@@ -5,17 +5,35 @@ Decided items move to [done.md](done.md) and keep their number.
 
 Status: `open` · `partly decided` · `decided` · `deferred`
 
-## Two-colour placement mode
+## Five in a row (2 players)
 
-### #020 – Two-colour placement: rules and values
-- How many cells does a player place per turn (K)?
-- How many generations run after each turn (M)?
-- How many rounds per game (R), or play until one colour is gone?
-- Where can a player place cells: anywhere on empty cells, only in their own half, or also on top of enemy cells?
-- Do both players place at the same time (hidden), or one after the other?
-- What happens on a tie?
-Note: the Rust step function must track colours (newborn cell takes the majority colour of its 3 parents).
-Status: open
+### #020 – Five in a row: rules
+Ruleset (decided; replaces the earlier two-colour Life idea):
+1. Two players take turns, **one after the other**, placing **one cell** per turn. No Life algorithm runs in this mode.
+2. **Start:** player 1's first cell is placed in the **middle of the board** automatically; it counts as player 1's. Then player 2 moves.
+3. **Placing:** a new cell goes on an empty cell that touches an existing cell **on a side** (above, below, left or right; diagonal contact alone is not enough). Cells of **both colours** count, so players can block each other.
+4. **Winning:** the first player with **5 in a row** of their colour wins: horizontally, vertically or diagonally.
+5. **Edges:** the board does **not** wrap around. Rows of five must lie fully on the board.
+6. **Time:** no time limit per turn (for now).
+7. **Colours:** player 1 picks one of 10 colours; player 2 picks from a reduced set that contrasts with player 1's colour.
+
+Open:
+- The 10 colours. Proposal: each colour has an identity (e.g. "red") with one variant per theme: dark, ink-like for paper, neon for matrix. Each viewer sees their own theme's variant. "Contrasting" works on identities: the colours sit on a wheel, and player 2 can't pick player 1's colour or its two neighbours (7 left).
+
+  | # | Colour | Paper | Matrix |
+  |---|---|---|---|
+  | 1 | red | `#b3261e` | `#ff3355` |
+  | 2 | orange | `#c2570c` | `#ff8a1f` |
+  | 3 | yellow | `#9a7b00` | `#ffe600` |
+  | 4 | lime | `#5f7f00` | `#b6ff00` |
+  | 5 | green | `#2e7d32` | `#00ff41` |
+  | 6 | teal | `#00796b` | `#00ffc3` |
+  | 7 | cyan | `#00838f` | `#00e5ff` |
+  | 8 | blue | `#1f4fa3` | `#3d7bff` |
+  | 9 | violet | `#6a3fb5` | `#b46bff` |
+  | 10 | magenta | `#a0287a` | `#ff3dd8` |
+- Implemented in `lib/agol/five_in_a_row/rules.ex` (with tests): no legal move left = draw; five **or more** in a row wins.
+Status: partly decided
 
 ### #022 – Multiplayer board size
 Both players' windows can differ. Before the game starts, the board is fixed to what fits both: the smaller width and the smaller height (in 20 px cells).
@@ -25,20 +43,11 @@ Both players' windows can differ. Before the game starts, the board is fixed to 
 Status: open
 
 ### #021 – Starting and joining a game (anonymous)
-- How does player 2 join: a shareable link, a lobby list of open games, or both?
+- Decided: **shareable link + lobby.** Player 1 creates a game and gets a link; open games are also listed in a lobby.
 - How is an anonymous player recognised again after a page reload (session cookie)?
 - What happens when a player leaves or disconnects mid-game?
-Status: open
+Status: partly decided
 
-## Screensaver
-
-### #023 – Spaceships stall too early
-The "flat population" stall rule (#014: live cells within 3 % over 10 generations) stops a lone Glider after 9 generations and the Lightweight spaceship about as fast. Both are nearly useless as screensaver patterns that way.
-Options:
-- Skip the population rule for small boards (e.g. fewer than 50 live cells), and rely on the exact-repeat check plus a long history.
-- Use a much longer window for the population rule (e.g. 200 generations instead of 10).
-- Let a moving pattern run until it wraps around and repeats exactly (a glider on a 96 × 47 board: 4 × lcm(96, 47) = 18,048 generations ≈ 1 hour at 5/s).
-Status: open
 
 ## Operations
 

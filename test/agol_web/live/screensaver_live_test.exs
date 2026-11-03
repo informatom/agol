@@ -152,8 +152,8 @@ defmodule AgolWeb.ScreensaverLiveTest do
 
     assert has_element?(view, "#mode-screensaver", "Watch a pattern evolve on its own.")
     assert has_element?(view, ~s(#mode-screensaver input[type=radio][checked]))
-    assert has_element?(view, "#mode-two_colour", "coming soon")
-    assert has_element?(view, ~s(#mode-two_colour input[type=radio][disabled]))
+    assert has_element?(view, "#mode-five_in_a_row", "coming soon")
+    assert has_element?(view, ~s(#mode-five_in_a_row input[type=radio][disabled]))
   end
 
   test "the screensaver offers Random pick and every library pattern", %{conn: conn} do
@@ -200,7 +200,7 @@ defmodule AgolWeb.ScreensaverLiveTest do
     first = game(view)
     stall(view)
 
-    render_submit(view, "start_next", %{"mode" => "two_colour"})
+    render_submit(view, "start_next", %{"mode" => "five_in_a_row"})
     assert game(view) == first
     assert render(view) =~ "The board stalled"
   end

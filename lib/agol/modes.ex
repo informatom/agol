@@ -12,9 +12,9 @@ defmodule Agol.Modes do
       available: true
     },
     %{
-      id: "two_colour",
-      name: "Two-colour placement",
-      description: "Two players place cells in turns; most cells wins.",
+      id: "five_in_a_row",
+      name: "Five in a row",
+      description: "Two players take turns growing cells; first with five in a row wins.",
       available: false
     }
   ]
