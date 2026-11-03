@@ -1,0 +1,81 @@
+// Five in a row smoke test: two tabs (two players) create, join and play a game
+// by clicking on the canvas until player 1 wins. Runs in both themes.
+
+import {join} from "node:path"
+import {assert, launch, sleep, waitFor} from "./lib/cdp.mjs"
+
+export const name = "five in a row"
+
+const fill = (formId, nickname, colour) => `(() => {
+  const form = document.getElementById("${formId}")
+  if (!form) throw new Error("no #${formId} on " + location.pathname + ": " + document.body.innerText.slice(0, 200))
+  const input = form.querySelector("input[name=name]")
+  input.value = "${nickname}"
+  input.dispatchEvent(new Event("input", {bubbles: true}))
+  form.querySelector("input[name=colour][value=${colour}]").click()
+  form.requestSubmit()
+  return true
+})()`
+
+// Hovers and clicks the middle of cell (x, y) relative to the board's centre cell.
+const click = (dx, dy) => `(() => {
+  const c = document.getElementById("five-board")
+  const r = c.getBoundingClientRect()
+  const cols = c.width / Number(c.dataset.cellSize), rows = c.height / Number(c.dataset.cellSize)
+  const x = Math.floor(cols / 2) + ${dx}, y = Math.floor(rows / 2) + ${dy}
+  const opts = {bubbles: true, clientX: r.left + (x + 0.5) * r.width / cols, clientY: r.top + (y + 0.5) * r.height / rows}
+  c.dispatchEvent(new MouseEvent("mousemove", opts))
+  c.dispatchEvent(new MouseEvent("click", opts))
+  return true
+})()`
+
+// Lower-cased text of an element (matrix shows uppercase), in parentheses so
+// that `${text(...)}.includes(...)` applies to the whole expression.
+const text = (selector) => `(document.querySelector(${JSON.stringify(selector)})?.innerText.toLowerCase() ?? "")`
+
+export async function run({base, out}) {
+  for (const [scheme, theme] of [["light", "paper"], ["dark", "matrix"]]) {
+    const browser = await launch({width: 1536, height: 760, scheme})
+    try {
+      const alice = await browser.tab()
+      const bob = await browser.tab()
+
+      await alice.go(`${base}/five`)
+      await waitFor(() => alice.evaluate(`!!document.querySelector("[data-phx-main].phx-connected")`), "lobby connects")
+      await alice.evaluate(fill("create-form", "Alice", "green"))
+      await waitFor(() => alice.evaluate(`${text("h1")}.includes("waiting for an opponent")`), "game created")
+      const gameUrl = await alice.evaluate("location.href")
+      if (process.env.DEBUG) console.log("    game url:", gameUrl)
+
+      await bob.go(gameUrl)
+      await waitFor(() => bob.evaluate(`${text("h1")}.includes("join the game")`), "join form shown")
+      await bob.evaluate(fill("join-form", "Bob", "red"))
+      await waitFor(() => bob.evaluate(`${text("#turn")}.includes("your turn")`), "game started, Bob's turn")
+      await waitFor(() => alice.evaluate(`${text("#turn")}.includes("bob's turn")`), "Alice sees Bob's turn")
+
+      // Bob builds below, Alice builds a row of five to the right of her start cell.
+      const moves = [
+        [bob, 0, 1], [alice, 1, 0], [bob, 1, 1], [alice, 2, 0],
+        [bob, 2, 1], [alice, 3, 0], [bob, 3, 1], [alice, 4, 0],
+      ]
+      for (const [player, dx, dy] of moves) {
+        const who = player === alice ? "alice" : "bob"
+        await waitFor(() => player.evaluate(`${text("#turn")}.includes("your turn")`), `${who}'s turn before (${dx}, ${dy})`)
+        await player.evaluate(click(dx, dy))
+        await sleep(150)
+      }
+
+      await waitFor(() => alice.evaluate(`${text("#result h2")}.includes("you win")`), "Alice sees her win")
+      await waitFor(() => bob.evaluate(`${text("#result h2")}.includes("alice wins")`), "Bob sees Alice's win")
+      assert((await bob.evaluate(text("#result"))).includes("5 in a row after 9 cells"), "result text")
+
+      await alice.screenshot(join(out, `five-alice-${theme}.png`))
+      await bob.screenshot(join(out, `five-bob-${theme}.png`))
+
+      const errors = [...alice.errors, ...bob.errors]
+      assert(errors.length === 0, `${theme}: page errors: ${errors.join(" | ")}`)
+    } finally {
+      browser.close()
+    }
+  }
+}

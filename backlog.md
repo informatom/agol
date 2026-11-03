@@ -72,12 +72,6 @@ Games live only in memory (one process each) and are gone when they end or the s
 - Survive a server restart during a game?
 Status: open
 
-### #028 – Browser tests
-LiveView tests missed two bugs that only showed in a real browser (window size as text, canvas pixel size). During development, checks ran via headless Chrome and the DevTools protocol (a small Node script, no installs).
-- Keep such a script in the repo as a smoke test (screensaver loads and draws; two tabs play five in a row)?
-- Or adopt Wallaby (Elixir) or Playwright (needs a global install)?
-Status: open
-
 ### #029 – Spectators
 Anyone with the link can watch a running game.
 - Show how many people are watching?

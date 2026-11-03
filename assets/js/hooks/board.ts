@@ -23,12 +23,13 @@ export interface Viewport {
   height: number
 }
 
-/** The usable size of the browser window in px (without scrollbars). */
+/**
+ * The size of the browser window in px. Uses innerWidth/innerHeight, which
+ * don't shrink when the first render briefly shows scrollbars (the pages
+ * themselves never scroll: .agol-screen hides overflow).
+ */
 export function viewport(): Viewport {
-  return {
-    width: document.documentElement.clientWidth,
-    height: document.documentElement.clientHeight,
-  }
+  return {width: window.innerWidth, height: window.innerHeight}
 }
 
 /** Options for a board of a new size; returns the same object if nothing changed. */

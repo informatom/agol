@@ -106,7 +106,7 @@ defmodule AgolWeb.FiveGameLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <div class="agol-screen min-h-screen bg-base-100 text-base-content flex items-center justify-center p-4">
+    <div class="agol-screen h-screen overflow-hidden bg-base-100 text-base-content flex items-center justify-center p-4">
       <.corner />
       {render_state(assigns)}
       <Layouts.flash_group flash={@flash} />

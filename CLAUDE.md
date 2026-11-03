@@ -9,6 +9,7 @@ A multiplayer Game of Life built with Phoenix, LiveView and Ash. The project is 
   - TypeScript: Vitest (canvas hook, input handling, decoding updates), plus a `tsc --noEmit` type check.
   - Rust: `cargo test` for the step function.
 - Run everything with `mix precommit` (compile, format, ExUnit, `mix test.native`, `mix test.assets`).
+- **Browser smoke tests:** `mix test.browser` (headless Chrome, ~15 s): starts its own server on port 4123, checks the screensaver in both themes and lets two tabs play Five in a row. Screenshots in `tmp/browser/`. Run it after UI or hook changes – LiveView tests can't see canvas or connect-param bugs. Scripts: `test/browser/*.mjs` (no npm dependencies).
 - Phoenix coding guidelines: see [AGENTS.md](AGENTS.md).
 
 ## Layout

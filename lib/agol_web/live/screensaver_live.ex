@@ -147,7 +147,7 @@ defmodule AgolWeb.ScreensaverLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <div class="agol-screen min-h-screen bg-base-100 text-base-content flex items-center justify-center">
+    <div class="agol-screen h-screen overflow-hidden bg-base-100 text-base-content flex items-center justify-center">
       <div class="relative">
         <canvas
           id="board"

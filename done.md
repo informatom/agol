@@ -134,6 +134,16 @@ How do we draw the grid: `<canvas>` (2D or WebGL) or HTML/SVG?
 - WebGL/PixiJS only if we later need much bigger boards, zoom/pan or effects.
 Status: decided
 
+## Testing
+
+### #028 – Browser tests
+LiveView tests missed two bugs that only showed in a real browser (window size as text, canvas pixel size).
+- **Smoke tests in the repo:** `mix test.browser` drives headless Chrome over the DevTools protocol with small Node scripts in `test/browser/` (no npm dependencies, no global installs). It starts its own server on port 4123.
+- Checks: the screensaver in both themes (board fills the window, cells drawn, pattern dialog opens, no page errors); two tabs play Five in a row to a win.
+- It found a third browser-only bug right away: the window was measured while the first render briefly had scrollbars, so the board was one row short. Fixed (measure `innerWidth`/`innerHeight`, board pages don't scroll).
+- Wallaby or Playwright: not needed for now.
+Status: decided
+
 ## Frontend
 
 ### #019 – Frontend JS

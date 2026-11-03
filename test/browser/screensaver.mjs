@@ -1,0 +1,61 @@
+// Screensaver smoke test: in both themes the board fills the window, cells are
+// drawn, the pattern dialog opens, and the page logs no errors.
+
+import {join} from "node:path"
+import {assert, launch, waitFor} from "./lib/cdp.mjs"
+
+export const name = "screensaver"
+
+export async function run({base, out}) {
+  for (const [scheme, theme] of [["light", "paper"], ["dark", "matrix"]]) {
+    const browser = await launch({width: 1536, height: 760, scheme})
+    try {
+      const page = await browser.tab()
+      await page.go(`${base}/`)
+
+      // Wait for a few generations.
+      await waitFor(
+        () => page.evaluate(`/generation [2-9]/i.test(document.getElementById("status")?.innerText ?? "")`),
+        `${theme}: screensaver did not start`,
+      )
+
+      const state = await page.evaluate(`(() => {
+        const c = document.getElementById("board")
+        const ctx = c.getContext("2d")
+        const cell = Number(c.dataset.cellSize)
+        const data = ctx.getImageData(0, 0, c.width, c.height).data
+        const bg = [data[0], data[1], data[2]]
+        let drawn = 0
+        for (let y = 0; y < c.height; y += cell)
+          for (let x = 0; x < c.width; x += cell) {
+            const i = ((y + 2) * c.width + (x + 2)) * 4
+            if (Math.abs(data[i] - bg[0]) + Math.abs(data[i + 1] - bg[1]) + Math.abs(data[i + 2] - bg[2]) > 60) drawn++
+          }
+        const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight
+        return {theme: document.documentElement.dataset.theme, cell, vw, vh, canvas: [c.width, c.height], drawn}
+      })()`)
+
+      assert(state.theme === theme, `expected theme ${theme}, got ${state.theme}`)
+      const expected = [Math.floor(state.vw / state.cell) * state.cell, Math.floor(state.vh / state.cell) * state.cell]
+      assert(
+        state.canvas[0] === expected[0] && state.canvas[1] === expected[1],
+        `${theme}: canvas ${state.canvas} should fill the ${state.vw}x${state.vh} window (${expected})`,
+      )
+      assert(state.drawn > 0, `${theme}: no cells drawn`)
+
+      // The menu button opens the dialog. (If the random pattern stalled already,
+      // the same dialog is open with the stall header – fine as well.)
+      await page.evaluate(`document.getElementById("open-menu").click()`)
+      await waitFor(
+        () => page.evaluate(`/pick something new|the board stalled/i.test(document.querySelector("#next-mode h2")?.innerText ?? "")`),
+        `${theme}: pattern dialog did not open`,
+      )
+      assert(await page.evaluate(`!!document.getElementById("next-pattern")`), `${theme}: no pattern choice in the dialog`)
+      await page.screenshot(join(out, `screensaver-${theme}.png`))
+
+      assert(page.errors.length === 0, `${theme}: page errors: ${page.errors.join(" | ")}`)
+    } finally {
+      browser.close()
+    }
+  }
+}

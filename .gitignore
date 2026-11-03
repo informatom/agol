@@ -41,3 +41,6 @@ npm-debug.log
 # Rust binary artifacts
 /target/
 /priv/native/
+
+# Browser test screenshots (mix test.browser)
+/tmp/
