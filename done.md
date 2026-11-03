@@ -22,22 +22,38 @@ Status: decided
 ### #012 – Starting pattern
 How does the board start: random cells, a known pattern, or a random pick from a pattern library?
 - **Pick from a pattern library.** "Random" is one of the entries in the library.
-- Random density: see #017. Pattern source and format: see #015.
+- Random density: 25 % (#017). Pattern source and format: see #015.
+Status: decided
+
+### #015 – Pattern library: source and format
+Where do the patterns come from, and how are they stored?
+- **RLE files** (the standard Game of Life pattern format, copyable from LifeWiki) in `priv/patterns`.
+- **Imported into an Ash `Pattern` resource** via seeds. This is ready for user-saved patterns later (#011).
 Status: decided
 
 ### #013 – Speed
 How many generations per second? Fixed, or adjustable by the viewer?
 - **Fixed to start with.** Measure how the server and browser cope, then decide whether to make it adjustable.
-- Starting value: see #017.
+- Starting value: 5 generations/s (#017).
 Status: decided (revisit after measuring)
 
 ### #014 – When the board dies out or stalls
 What happens when every cell is dead, or the board only repeats itself (still lifes and oscillators)?
 - **If we can detect it: stop the simulation and ask the user which mode to play next.**
-- Detection: an empty board is easy to spot. Repetition can be found by keeping hashes of the last N generations and checking whether the current board matches one of them. This catches still lifes and oscillators with a period up to N.
-- The grid wraps around (#005), so gliders flying forever eventually return to the same position and are caught too.
-- N: see #017.
+- Detection, the board counts as stalled when any of these is true:
+  1. **Empty:** no live cells.
+  2. **Exact repeat:** the current board matches one of the last N generations (by hash). Catches still lifes and oscillators.
+  3. **Flat population:** the number of live cells stays within 3 % over the last 10 generations, i.e. (max − min) / max ≤ 3 %. Catches slow cases like a lone glider, which on the 190 × 90 torus would take 6,840 generations to repeat exactly.
+- Values for N, 3 % and 10: see #017.
 Status: decided
+
+### #017 – Screensaver tuning values
+All values live in config, so they are easy to change.
+- Random pattern density (#012): **25 %**.
+- Generations per second (#013): **5**.
+- Stall detection (#014): hash history **N = 30** generations; population band **3 % over 10 generations**.
+- Watch for false stalls: a busy board can keep a nearly constant population for 10 generations (2 s at 5/s). If that happens, widen the window or tighten the band.
+Status: decided (revisit after watching it run)
 
 ## Architecture
 
@@ -56,6 +72,13 @@ Status: decided
 How do we send each generation: the full board, only the changed cells, or a binary encoding?
 - **Full board every generation, then measure.** Simplest and always correct.
 - Optimise (changed cells only, binary bitmap) only if measurements show a need.
+Status: decided
+
+### #010 – Simulation engine
+How does the server compute the next generation (only this function; the app is #018)?
+- **Rust NIF via Rustler.** The step function is written in Rust and called from Elixir.
+- Kept behind a small Elixir module interface, so the rest of the app doesn't depend on Rust.
+- Needs a Rust toolchain on the dev laptop. Tests: `cargo test` for the Rust code, ExUnit for the Elixir interface.
 Status: decided
 
 ### #018 – Application framework

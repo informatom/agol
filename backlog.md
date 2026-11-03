@@ -26,31 +26,10 @@ Use only the classic B3/S23 rule, or allow configurable rules (HighLife B36/S23,
 - Whether other modes get configurable rules is still open.
 Status: partly decided
 
-## Architecture
-
-### #010 – Simulation engine
-Plain Elixir, Nx (matrix operations), or a Rust NIF via Rustler?
-Scope: only the function that computes the next generation from a board. The app itself is Phoenix + Ash (#018 in done.md).
-Leaning: plain Elixir behind a small interface, so we can swap it later.
-Status: open
-
 ## Product
 
 ### #011 – Accounts and saved data
 Do we need accounts, saved patterns, and leaderboards, or are anonymous rooms enough at first?
-Status: open
-
-## Screensaver mode
-
-### #015 – Pattern library: source and format
-Where do the patterns come from, and how are they stored? For example, RLE files (the standard Game of Life pattern format, used on LifeWiki), stored in the repo or in a database.
-Status: open
-
-### #017 – Screensaver tuning values
-Values to pick while building the screensaver (all in config, easy to change):
-- Density of the "random" pattern (#012), e.g. 25 %.
-- Generations per second (#013), suggestion: 10.
-- How many past generations to keep for stall detection (#014), N.
 Status: open
 
 ## Operations
