@@ -1,0 +1,134 @@
+defmodule AgolWeb.ScreensaverLive do
+  @moduledoc """
+  The screensaver (backlog #002): picks a pattern from the library, lets it
+  run, and asks for the next mode once the board stalls (#014).
+  """
+  use AgolWeb, :live_view
+
+  alias Agol.Screensaver.Game
+
+  @impl true
+  def mount(_params, _session, socket) do
+    board = Application.fetch_env!(:agol, :board)
+
+    socket =
+      socket
+      |> assign(
+        board: board,
+        game: nil,
+        topic: nil,
+        pattern: nil,
+        generation: 0,
+        live: 0,
+        stalled: nil
+      )
+      |> assign(page_title: "Screensaver")
+
+    {:ok, if(connected?(socket), do: start_game(socket), else: socket)}
+  end
+
+  @impl true
+  def handle_event("next_mode", %{"mode" => "screensaver"}, socket) do
+    {:noreply, start_game(socket)}
+  end
+
+  @impl true
+  def handle_info({:generation, %{generation: generation, board: board, live: live}}, socket) do
+    {:noreply,
+     socket
+     |> assign(generation: generation, live: live)
+     |> push_event("board", %{cells: Base.encode64(board.cells), generation: generation})}
+  end
+
+  def handle_info({:stalled, stall}, socket), do: {:noreply, assign(socket, stalled: stall)}
+
+  defp start_game(socket) do
+    if socket.assigns.topic, do: Phoenix.PubSub.unsubscribe(Agol.PubSub, socket.assigns.topic)
+
+    id = System.unique_integer([:positive])
+    pattern = pick_pattern()
+    :ok = Phoenix.PubSub.subscribe(Agol.PubSub, Game.topic(id))
+
+    opts =
+      Keyword.merge(
+        [id: id, pattern: pattern, viewer: self()],
+        Application.get_env(:agol, :screensaver_game, [])
+      )
+
+    {:ok, game} = Game.start(opts)
+
+    assign(socket,
+      game: game,
+      topic: Game.topic(id),
+      pattern: pattern.name,
+      generation: 0,
+      stalled: nil
+    )
+  end
+
+  # A random pick from the library (#012). Falls back to a random board if
+  # the library hasn't been seeded yet.
+  defp pick_pattern do
+    case Agol.Patterns.list_patterns!() do
+      [] -> %{name: "Random", kind: :random}
+      patterns -> Enum.random(patterns)
+    end
+  end
+
+  @impl true
+  def render(assigns) do
+    ~H"""
+    <div class="min-h-screen bg-[#05080c] text-gray-200 flex items-center justify-center">
+      <div class="relative">
+        <canvas
+          id="board"
+          phx-hook="Board"
+          phx-update="ignore"
+          data-width={@board[:width]}
+          data-height={@board[:height]}
+          data-cell-size={@board[:cell_size]}
+          width={@board[:width] * @board[:cell_size]}
+          height={@board[:height] * @board[:cell_size]}
+          class="block max-w-full h-auto"
+        ></canvas>
+
+        <div id="status" class="absolute top-2 left-2 text-xs font-mono bg-black/60 px-2 py-1 rounded">
+          <span :if={@pattern}>{@pattern} · generation {@generation} · {@live} cells</span>
+        </div>
+
+        <div
+          :if={@stalled}
+          id="next-mode"
+          class="absolute inset-0 flex items-center justify-center bg-black/60"
+        >
+          <div class="bg-base-100 text-base-content rounded-box shadow-xl p-6 space-y-4 max-w-md">
+            <h2 class="text-lg font-semibold">The board stalled</h2>
+            <p>
+              {@stalled.pattern} {stall_text(@stalled.reason)} after {@stalled.generation} generations.
+            </p>
+            <p>Choose the next mode:</p>
+            <div class="flex flex-col gap-2">
+              <button
+                id="mode-screensaver"
+                class="btn btn-primary"
+                phx-click="next_mode"
+                phx-value-mode="screensaver"
+              >
+                Screensaver
+              </button>
+              <button class="btn" disabled>Two-colour placement (coming soon)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <Layouts.flash_group flash={@flash} />
+    </div>
+    """
+  end
+
+  defp stall_text(:empty), do: "died out"
+  defp stall_text({:repeat, 1}), do: "stopped changing"
+  defp stall_text({:repeat, period}), do: "started repeating every #{period} generations"
+  defp stall_text(:flat_population), do: "kept an almost constant number of live cells"
+end

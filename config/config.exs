@@ -56,7 +56,18 @@ config :spark,
 
 config :agol,
   ecto_repos: [Agol.Repo],
+  ash_domains: [Agol.Patterns],
   generators: [timestamp_type: :utc_datetime]
+
+# Board size: 190 x 90 cells of 10 x 10 px (backlog #001)
+config :agol, :board, width: 190, height: 90, cell_size: 10
+
+# Screensaver tuning values (backlog #017)
+config :agol, :screensaver,
+  rule: "B3/S23",
+  generations_per_second: 5,
+  random_density: 0.25,
+  stall: [history_size: 30, flat_window: 10, flat_tolerance: 0.03]
 
 # Configure the endpoint
 config :agol, AgolWeb.Endpoint,

@@ -38,3 +38,6 @@ config :phoenix_live_view,
 # Sort query params output of verified routes for robust url comparisons
 config :phoenix,
   sort_verified_routes_query_params: true
+
+# Advance screensaver games by hand in tests (Agol.Screensaver.Game.tick/1)
+config :agol, :screensaver_game, interval: :manual

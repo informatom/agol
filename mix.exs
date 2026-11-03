@@ -42,6 +42,7 @@ defmodule Agol.MixProject do
   defp deps do
     [
       {:sourceror, "~> 1.8", only: [:dev, :test]},
+      {:rustler, "~> 0.38.0"},
       {:ash_phoenix, "~> 2.0"},
       {:ash_postgres, "~> 2.0"},
       {:ash, "~> 3.0"},
@@ -98,7 +99,21 @@ defmodule Agol.MixProject do
         "esbuild agol --minify",
         "phx.digest"
       ],
-      precommit: ["compile --warnings-as-errors", "deps.unlock --unused", "format", "test"]
+      precommit: [
+        "compile --warnings-as-errors",
+        "deps.unlock --unused",
+        "format",
+        "test",
+        "test.native",
+        "test.assets"
+      ],
+      # Rust step function (backlog #010); the NIF glue needs Erlang, so test without it
+      "test.native": ["cmd cargo test --quiet --no-default-features"],
+      # TypeScript hooks (backlog #019): type check + Vitest
+      "test.assets": [
+        "cmd --cd assets npm run --silent typecheck",
+        "cmd --cd assets npm test --silent"
+      ]
     ]
   end
 end

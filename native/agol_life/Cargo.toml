@@ -1,0 +1,17 @@
+[package]
+name = "agol_life"
+version = "0.1.0"
+authors = []
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib"]
+
+[features]
+# The NIF glue needs the Erlang runtime to link. Run the pure logic tests
+# without it: cargo test --no-default-features
+default = ["nif"]
+nif = ["dep:rustler"]
+
+[dependencies]
+rustler = { version = "0.39.0", optional = true }

@@ -17,7 +17,7 @@ defmodule AgolWeb.Router do
   scope "/", AgolWeb do
     pipe_through :browser
 
-    get "/", PageController, :home
+    live "/", ScreensaverLive
   end
 
   # Other scopes may use custom stacks.

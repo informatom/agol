@@ -7,6 +7,18 @@ A multiplayer Game of Life built with Phoenix, LiveView and Ash. The project is 
 - **Automated tests are always appreciated.** Write tests together with every new feature and change, without being asked. Run them and report the results.
   - Elixir: ExUnit (generation step function, game processes, Ash resources and actions, LiveViews).
   - TypeScript: Vitest (canvas hook, input handling, decoding updates), plus a `tsc --noEmit` type check.
+  - Rust: `cargo test` for the step function.
+- Run everything with `mix precommit` (compile, format, ExUnit, `mix test.native`, `mix test.assets`).
+- Phoenix coding guidelines: see [AGENTS.md](AGENTS.md).
+
+## Layout
+
+- `native/agol_life/` – Rust NIF (Rustler) that computes generations. The NIF glue sits behind the `nif` Cargo feature, so `cargo test --no-default-features` runs without Erlang.
+- `lib/agol/life/` – board, rules, RLE parser, stall detection.
+- `lib/agol/patterns/` – Ash pattern library; `priv/patterns/*.rle` are imported by `priv/repo/seeds.exs`.
+- `lib/agol/screensaver/game.ex` – one GenServer per running screensaver.
+- `lib/agol_web/live/screensaver_live.ex` + `assets/js/hooks/board.ts` – page and canvas hook.
+- Tuning values (board size, speed, density, stall detection) live in `config/config.exs`.
 
 ## Working with decisions
 

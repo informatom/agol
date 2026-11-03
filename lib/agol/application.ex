@@ -12,8 +12,7 @@ defmodule Agol.Application do
       Agol.Repo,
       {DNSCluster, query: Application.get_env(:agol, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: Agol.PubSub},
-      # Start a worker by calling: Agol.Worker.start_link(arg)
-      # {Agol.Worker, arg},
+      {DynamicSupervisor, name: Agol.Screensaver.Supervisor, strategy: :one_for_one},
       # Start to serve requests, typically the last entry
       AgolWeb.Endpoint
     ]
