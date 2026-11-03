@@ -24,6 +24,7 @@ defmodule Agol.Screensaver.Game do
     * `:id` (required) – used for the PubSub topic
     * `:pattern` (required) – an `Agol.Patterns.Pattern` (or a map with `:name`, `:kind`, `:rle`)
     * `:viewer` – a pid; the game stops when it exits
+    * `:width`, `:height` – board size in cells. Defaults to the `:board` config.
     * `:interval` – ms between generations, or `:manual` to advance with `tick/1` (tests).
       Defaults to config `generations_per_second`.
   """
@@ -64,8 +65,8 @@ defmodule Agol.Screensaver.Game do
       board:
         initial_board(
           pattern,
-          board_config[:width],
-          board_config[:height],
+          Keyword.get(opts, :width, board_config[:width]),
+          Keyword.get(opts, :height, board_config[:height]),
           config[:random_density]
         ),
       generation: 0,

@@ -17,6 +17,13 @@ Status: `open` · `partly decided` · `decided` · `deferred`
 Note: the Rust step function must track colours (newborn cell takes the majority colour of its 3 parents).
 Status: open
 
+### #022 – Multiplayer board size
+Both players' windows can differ. Before the game starts, the board is fixed to what fits both: the smaller width and the smaller height (in 20 px cells).
+- Is the size fixed when player 2 joins, or can players resize until both press "ready"?
+- What does the player with the bigger window see around the board (centred, empty margin)?
+- What if a player resizes the window during the game: scale the canvas down, or show scrollbars?
+Status: open
+
 ### #021 – Starting and joining a game (anonymous)
 - How does player 2 join: a shareable link, a lobby list of open games, or both?
 - How is an anonymous player recognised again after a page reload (session cookie)?

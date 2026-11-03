@@ -13,11 +13,23 @@ defmodule Agol.Screensaver.GameTest do
     pid
   end
 
-  test "broadcasts generation 0 with the pattern centred on the 190 x 90 board" do
+  test "broadcasts generation 0 on the configured fallback board size" do
     start(@diehard)
 
     assert_receive {:generation, %{generation: 0, live: 7, pattern: "Diehard", board: board}}
-    assert {board.width, board.height} == {190, 90}
+    assert {board.width, board.height} == {95, 45}
+  end
+
+  test "uses the given board size and centres the pattern" do
+    start(@diehard, width: 50, height: 30)
+
+    assert_receive {:generation, %{generation: 0, board: board}}
+    assert {board.width, board.height} == {50, 30}
+    # Diehard is 8 x 3, so its top-left corner lands at x = 21, y = 13:
+    # row 0 has a cell at x + 6, row 1 starts with a cell at x + 0.
+    cells = Agol.Life.Board.live_cells(board)
+    assert {27, 13} in cells
+    assert {21, 14} in cells
   end
 
   test "advances one generation per tick" do
@@ -31,7 +43,7 @@ defmodule Agol.Screensaver.GameTest do
   test "a random pattern uses the configured density" do
     start(%{name: "Random", kind: :random})
     assert_receive {:generation, %{generation: 0, live: live}}
-    assert live > 0.2 * 190 * 90 and live < 0.3 * 190 * 90
+    assert live > 0.2 * 95 * 45 and live < 0.3 * 95 * 45
   end
 
   @block %{name: "Block", kind: :rle, rle: "x = 2, y = 2\n2o$2o!"}

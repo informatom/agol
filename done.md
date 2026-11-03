@@ -6,7 +6,10 @@ Decided questions and finished items, moved here from [backlog.md](backlog.md). 
 
 ### #001 – Board size and players per game
 How big are the boards, and how many players can join one game?
-- Board size: **190 × 90 cells** (17,100 cells), 10 × 10 px each, so 1900 × 900 px. Fits a normal browser window on a Full HD screen without scrolling.
+- Cells are **20 × 20 px** (changed from 10 px: too small for game modes).
+- **Screensaver** (single viewer): the board fills the viewer's browser window, i.e. as many 20 px cells as fit (e.g. 96 × 47 on a Full HD window). Clamped to 40 × 20 … 400 × 250. A resized window applies to the next game. Fallback without a window size: 95 × 45.
+- **Multiplayer**: see #022 in backlog.
+- History: first decision was 190 × 90 cells of 10 px.
 - Players: **1 (screensaver) or 2.** No work for 3+ players now, but don't hard-code 2 where it's cheap to avoid (e.g. store players as a list).
 Status: decided
 
@@ -61,6 +64,7 @@ Status: decided
 How many generations per second? Fixed, or adjustable by the viewer?
 - **Fixed to start with.** Measure how the server and browser cope, then decide whether to make it adjustable.
 - Starting value: 5 generations/s (#017).
+- Measured in dev: the laptop isn't bothered at all by computing or sending (one generation ≈ 0.1 ms in Rust).
 Status: decided (revisit after measuring)
 
 ### #014 – When the board dies out or stalls

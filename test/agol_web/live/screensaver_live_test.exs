@@ -29,9 +29,42 @@ defmodule AgolWeb.ScreensaverLiveTest do
     {:ok, view, html} = live(conn, ~p"/")
 
     assert html =~ ~s(phx-hook="Board")
-    assert html =~ ~s(data-width="190")
-    assert html =~ ~s(data-height="90")
+    assert html =~ ~s(data-cell-size="20")
     assert render(view) =~ "Diehard · generation 0 · 7 cells"
+  end
+
+  test "fills the viewer's window with 20 px cells", %{conn: conn} do
+    conn = put_connect_params(conn, %{"viewport" => %{"width" => 1000, "height" => 610}})
+    {:ok, view, _html} = live(conn, ~p"/")
+
+    assert_push_event(view, "board", %{generation: 0, width: 50, height: 30, cells: cells})
+    assert byte_size(Base.decode64!(cells)) == 50 * 30
+  end
+
+  test "reads the window size as the browser sends it (strings)", %{conn: conn} do
+    conn = put_connect_params(conn, %{"viewport" => %{"width" => "1920", "height" => "913"}})
+    {:ok, view, _html} = live(conn, ~p"/")
+
+    assert_push_event(view, "board", %{generation: 0, width: 96, height: 45})
+  end
+
+  test "without a window size it uses the fallback size", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/")
+    assert_push_event(view, "board", %{width: 95, height: 45})
+  end
+
+  test "a resized window applies to the next game", %{conn: conn} do
+    conn = put_connect_params(conn, %{"viewport" => %{"width" => 1000, "height" => 610}})
+    {:ok, view, _html} = live(conn, ~p"/")
+    assert_push_event(view, "board", %{generation: 0, width: 50})
+
+    render_hook(view, "viewport", %{"width" => 1600, "height" => 900})
+    Game.tick(game(view))
+    assert_push_event(view, "board", %{generation: 1, width: 50, height: 30})
+
+    Enum.each(2..130, fn _ -> Game.tick(game(view)) end)
+    view |> element("#mode-screensaver") |> render_click()
+    assert_push_event(view, "board", %{generation: 0, width: 80, height: 45})
   end
 
   test "has a paper - system - matrix theme switcher", %{conn: conn} do
@@ -49,7 +82,7 @@ defmodule AgolWeb.ScreensaverLiveTest do
   test "pushes each generation to the canvas hook", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/")
     assert_push_event(view, "board", %{generation: 0, cells: cells})
-    assert byte_size(Base.decode64!(cells)) == 190 * 90
+    assert byte_size(Base.decode64!(cells)) == 95 * 45
 
     Game.tick(game(view))
     assert_push_event(view, "board", %{generation: 1})

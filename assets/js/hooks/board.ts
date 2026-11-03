@@ -6,10 +6,34 @@
 // Colours come from CSS variables of the active theme (paper / matrix) and are
 // re-read when the theme changes. Cells that died in the last generation are
 // drawn as faint "ghosts": a phosphor trail in matrix, e-ink ghosting in paper.
+//
+// The board size follows the viewer's window (backlog #001): the window size is
+// sent when connecting (see app.js) and after a resize; the server picks the
+// size of the next game and sends it along with every generation.
 
 export interface BoardEvent {
   cells: string
+  width: number
+  height: number
   generation: number
+}
+
+export interface Viewport {
+  width: number
+  height: number
+}
+
+/** The usable size of the browser window in px (without scrollbars). */
+export function viewport(): Viewport {
+  return {
+    width: document.documentElement.clientWidth,
+    height: document.documentElement.clientHeight,
+  }
+}
+
+/** Options for a board of a new size; returns the same object if nothing changed. */
+export function resize(opts: BoardOptions, width: number, height: number): BoardOptions {
+  return opts.width === width && opts.height === height ? opts : {...opts, width, height}
 }
 
 /** The subset of CanvasRenderingContext2D we use; easy to fake in tests. */
@@ -93,7 +117,9 @@ export function optionsFromElement(el: HTMLElement): BoardOptions {
 interface HookContext {
   el: HTMLElement
   handleEvent(event: string, callback: (payload: BoardEvent) => void): void
+  pushEvent(event: string, payload: object): void
   observer?: MutationObserver
+  onResize?: () => void
 }
 
 export const BoardHook = {
@@ -105,17 +131,41 @@ export const BoardHook = {
     let cells: Uint8Array | null = null
     let previous: Uint8Array | null = null
 
+    // Always set the pixel size ourselves: LiveView updates the data-* attributes
+    // of this phx-update="ignore" element, but not width/height.
+    const applySize = () => {
+      canvas.width = opts.width * opts.cellSize
+      canvas.height = opts.height * opts.cellSize
+    }
+    applySize()
+
     const redraw = () => cells && drawBoard(ctx, cells, previous, opts)
 
     this.handleEvent("board", (payload) => {
+      const next = resize(opts, payload.width, payload.height)
+      if (next !== opts) {
+        // A new game with a different board size: resize the canvas, drop the ghosts.
+        opts = next
+        applySize()
+        cells = null
+      }
       previous = cells
       cells = decodeCells(payload.cells)
       redraw()
     })
 
+    // Tell the server about a new window size (used for the next game).
+    let timer: ReturnType<typeof setTimeout> | undefined
+    this.onResize = () => {
+      clearTimeout(timer)
+      timer = setTimeout(() => this.pushEvent("viewport", viewport()), 300)
+    }
+    window.addEventListener("resize", this.onResize)
+
     // Theme switch (paper / system / matrix): pick up the new colours right away.
+    // Keep the current board size: the data attributes only hold the initial one.
     this.observer = new MutationObserver(() => {
-      opts = optionsFromElement(canvas)
+      opts = resize(optionsFromElement(canvas), opts.width, opts.height)
       redraw()
     })
     this.observer.observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme"]})
@@ -123,5 +173,6 @@ export const BoardHook = {
 
   destroyed(this: HookContext) {
     this.observer?.disconnect()
+    if (this.onResize) window.removeEventListener("resize", this.onResize)
   },
 }

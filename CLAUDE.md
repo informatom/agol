@@ -14,7 +14,7 @@ A multiplayer Game of Life built with Phoenix, LiveView and Ash. The project is 
 ## Layout
 
 - `native/agol_life/` – Rust NIF (Rustler) that computes generations. The NIF glue sits behind the `nif` Cargo feature, so `cargo test --no-default-features` runs without Erlang.
-- `lib/agol/life/` – board, rules, RLE parser, stall detection.
+- `lib/agol/life/` – board, rules, RLE parser, stall detection, board size from the window.
 - `lib/agol/patterns/` – Ash pattern library; `priv/patterns/*.rle` are imported by `priv/repo/seeds.exs`.
 - `lib/agol/screensaver/game.ex` – one GenServer per running screensaver.
 - `lib/agol_web/live/screensaver_live.ex` + `assets/js/hooks/board.ts` – page and canvas hook.

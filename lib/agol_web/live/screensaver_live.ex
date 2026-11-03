@@ -2,19 +2,22 @@ defmodule AgolWeb.ScreensaverLive do
   @moduledoc """
   The screensaver (backlog #002): picks a pattern from the library, lets it
   run, and asks for the next mode once the board stalls (#014).
+
+  The board fills the viewer's window (#001). The browser sends its size when
+  it connects and again after a resize; a new size applies to the next game.
   """
   use AgolWeb, :live_view
 
+  alias Agol.Life.BoardSize
   alias Agol.Screensaver.Game
 
   @impl true
   def mount(_params, _session, socket) do
-    board = Application.fetch_env!(:agol, :board)
-
     socket =
       socket
       |> assign(
-        board: board,
+        board: board_assign(nil),
+        viewport: if(connected?(socket), do: get_connect_params(socket)["viewport"]),
         game: nil,
         topic: nil,
         pattern: nil,
@@ -33,6 +36,9 @@ defmodule AgolWeb.ScreensaverLive do
     {:noreply, start_game(socket)}
   end
 
+  def handle_event("viewport", viewport, socket),
+    do: {:noreply, assign(socket, viewport: viewport)}
+
   def handle_event("continue", _params, socket) do
     :ok = Game.continue(socket.assigns.game)
     {:noreply, assign(socket, stalled: nil, detection: false)}
@@ -43,7 +49,12 @@ defmodule AgolWeb.ScreensaverLive do
     {:noreply,
      socket
      |> assign(generation: generation, live: live)
-     |> push_event("board", %{cells: Base.encode64(board.cells), generation: generation})}
+     |> push_event("board", %{
+       cells: Base.encode64(board.cells),
+       width: board.width,
+       height: board.height,
+       generation: generation
+     })}
   end
 
   def handle_info({:stalled, stall}, socket), do: {:noreply, assign(socket, stalled: stall)}
@@ -54,17 +65,19 @@ defmodule AgolWeb.ScreensaverLive do
 
     id = System.unique_integer([:positive])
     pattern = pick_pattern()
+    board = board_assign(socket.assigns.viewport)
     :ok = Phoenix.PubSub.subscribe(Agol.PubSub, Game.topic(id))
 
     opts =
       Keyword.merge(
-        [id: id, pattern: pattern, viewer: self()],
+        [id: id, pattern: pattern, viewer: self(), width: board.width, height: board.height],
         Application.get_env(:agol, :screensaver_game, [])
       )
 
     {:ok, game} = Game.start(opts)
 
     assign(socket,
+      board: board,
       game: game,
       topic: Game.topic(id),
       pattern: pattern.name,
@@ -72,6 +85,12 @@ defmodule AgolWeb.ScreensaverLive do
       stalled: nil,
       detection: true
     )
+  end
+
+  defp board_assign(viewport) do
+    config = Application.fetch_env!(:agol, :board)
+    {width, height} = BoardSize.fit(viewport, config)
+    %{width: width, height: height, cell_size: config[:cell_size]}
   end
 
   # A random pick from the library (#012). Falls back to a random board if
@@ -92,12 +111,12 @@ defmodule AgolWeb.ScreensaverLive do
           id="board"
           phx-hook="Board"
           phx-update="ignore"
-          data-width={@board[:width]}
-          data-height={@board[:height]}
-          data-cell-size={@board[:cell_size]}
-          width={@board[:width] * @board[:cell_size]}
-          height={@board[:height] * @board[:cell_size]}
-          class="agol-board block max-w-full h-auto"
+          data-width={@board.width}
+          data-height={@board.height}
+          data-cell-size={@board.cell_size}
+          width={@board.width * @board.cell_size}
+          height={@board.height * @board.cell_size}
+          class="agol-board block"
         ></canvas>
 
         <div

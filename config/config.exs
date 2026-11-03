@@ -59,8 +59,17 @@ config :agol,
   ash_domains: [Agol.Patterns],
   generators: [timestamp_type: :utc_datetime]
 
-# Board size: 190 x 90 cells of 10 x 10 px (backlog #001)
-config :agol, :board, width: 190, height: 90, cell_size: 10
+# Board (backlog #001): 20 x 20 px cells. The screensaver fills the viewer's
+# window (Agol.Life.BoardSize), clamped to min/max. width x height is the
+# fallback when the window size is unknown.
+config :agol, :board,
+  cell_size: 20,
+  width: 95,
+  height: 45,
+  min_width: 40,
+  min_height: 20,
+  max_width: 400,
+  max_height: 250
 
 # Screensaver tuning values (backlog #017)
 config :agol, :screensaver,

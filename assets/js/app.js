@@ -24,12 +24,12 @@ import {Socket} from "phoenix"
 import {LiveSocket} from "phoenix_live_view"
 import {hooks as colocatedHooks} from "phoenix-colocated/agol"
 import topbar from "../vendor/topbar"
-import {BoardHook} from "./hooks/board"
+import {BoardHook, viewport} from "./hooks/board"
 
 const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
 const liveSocket = new LiveSocket("/live", Socket, {
   longPollFallbackMs: 2500,
-  params: {_csrf_token: csrfToken},
+  params: {_csrf_token: csrfToken, viewport: viewport()},
   hooks: {...colocatedHooks, Board: BoardHook},
 })
 

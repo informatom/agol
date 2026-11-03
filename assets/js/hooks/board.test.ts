@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vitest"
-import {BoardOptions, Ctx2D, decodeCells, drawBoard} from "./board"
+import {BoardOptions, Ctx2D, decodeCells, drawBoard, resize} from "./board"
 
 function fakeCtx() {
   const calls: Array<{fill: string; rect: number[]}> = []
@@ -76,5 +76,18 @@ describe("drawBoard", () => {
     const {ctx, calls} = fakeCtx()
     drawBoard(ctx, new Uint8Array(6), new Uint8Array([1, 1]), opts)
     expect(calls).toHaveLength(1)
+  })
+})
+
+describe("resize", () => {
+  it("keeps the same options when the size is unchanged", () => {
+    expect(resize(opts, 3, 2)).toBe(opts)
+  })
+
+  it("returns new options for a new board size", () => {
+    const next = resize(opts, 50, 30)
+    expect(next).not.toBe(opts)
+    expect(next).toEqual({...opts, width: 50, height: 30})
+    expect(opts.width).toBe(3)
   })
 })
