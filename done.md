@@ -66,6 +66,7 @@ Status: decided (revisit after measuring)
 ### #014 – When the board dies out or stalls
 What happens when every cell is dead, or the board only repeats itself (still lifes and oscillators)?
 - **If we can detect it: stop the simulation and ask the user which mode to play next.**
+- The dialog also offers **"Continue anyway"**: the same board keeps running with stall detection off for the rest of that run. Not offered when the board is empty.
 - Detection, the board counts as stalled when any of these is true:
   1. **Empty:** no live cells.
   2. **Exact repeat:** the current board matches one of the last N generations (by hash). Catches still lifes and oscillators.

@@ -5,13 +5,20 @@ defmodule AgolWeb.ScreensaverLiveTest do
 
   alias Agol.Screensaver.Game
 
-  setup do
-    # Only Diehard in the library, so the random pick is predictable.
-    Agol.Patterns.upsert_pattern!(%{
-      name: "Diehard",
-      kind: :rle,
-      rle: File.read!("priv/patterns/diehard.rle")
-    })
+  # Only one pattern in the library, so the random pick is predictable.
+  # Diehard by default; tag a test with `@tag pattern: :block` for a still life.
+  setup tags do
+    case Map.get(tags, :pattern, :diehard) do
+      :diehard ->
+        Agol.Patterns.upsert_pattern!(%{
+          name: "Diehard",
+          kind: :rle,
+          rle: File.read!("priv/patterns/diehard.rle")
+        })
+
+      :block ->
+        Agol.Patterns.upsert_pattern!(%{name: "Block", kind: :rle, rle: "x = 2, y = 2\n2o$2o!"})
+    end
 
     :ok
   end
@@ -64,6 +71,44 @@ defmodule AgolWeb.ScreensaverLiveTest do
     refute render(view) =~ "The board stalled"
     assert game(view) != first
     assert render(view) =~ "Diehard · generation 0"
+  end
+
+  test "an empty board offers no continue anyway", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/")
+    Enum.each(1..130, fn _ -> Game.tick(game(view)) end)
+
+    assert render(view) =~ "died out"
+    refute has_element?(view, "#continue-anyway")
+  end
+
+  @tag pattern: :block
+  test "continue anyway keeps the same board running without stall detection", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/")
+    pid = game(view)
+
+    assert :stalled = Game.tick(pid)
+    assert render(view) =~ "Block stopped changing after 1 generation."
+
+    view |> element("#continue-anyway") |> render_click()
+
+    refute render(view) =~ "The board stalled"
+    assert game(view) == pid
+    assert has_element?(view, "#detection-off")
+
+    Enum.each(1..5, fn _ -> assert :ok = Game.tick(pid) end)
+    assert render(view) =~ "generation 6"
+    refute render(view) =~ "The board stalled"
+  end
+
+  test "choosing the next mode stops the old game", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/")
+    old = game(view)
+    ref = Process.monitor(old)
+    Enum.each(1..130, fn _ -> Game.tick(old) end)
+
+    view |> element("#mode-screensaver") |> render_click()
+    assert_receive {:DOWN, ^ref, :process, ^old, :normal}
+    refute has_element?(view, "#detection-off")
   end
 
   test "the game stops when the page is closed", %{conn: conn} do

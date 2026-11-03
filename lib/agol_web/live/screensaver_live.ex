@@ -20,7 +20,8 @@ defmodule AgolWeb.ScreensaverLive do
         pattern: nil,
         generation: 0,
         live: 0,
-        stalled: nil
+        stalled: nil,
+        detection: true
       )
       |> assign(page_title: "Screensaver")
 
@@ -30,6 +31,11 @@ defmodule AgolWeb.ScreensaverLive do
   @impl true
   def handle_event("next_mode", %{"mode" => "screensaver"}, socket) do
     {:noreply, start_game(socket)}
+  end
+
+  def handle_event("continue", _params, socket) do
+    :ok = Game.continue(socket.assigns.game)
+    {:noreply, assign(socket, stalled: nil, detection: false)}
   end
 
   @impl true
@@ -44,6 +50,7 @@ defmodule AgolWeb.ScreensaverLive do
 
   defp start_game(socket) do
     if socket.assigns.topic, do: Phoenix.PubSub.unsubscribe(Agol.PubSub, socket.assigns.topic)
+    if socket.assigns.game, do: Game.stop(socket.assigns.game)
 
     id = System.unique_integer([:positive])
     pattern = pick_pattern()
@@ -62,7 +69,8 @@ defmodule AgolWeb.ScreensaverLive do
       topic: Game.topic(id),
       pattern: pattern.name,
       generation: 0,
-      stalled: nil
+      stalled: nil,
+      detection: true
     )
   end
 
@@ -98,6 +106,7 @@ defmodule AgolWeb.ScreensaverLive do
         >
           <span :if={@pattern} class="agol-prompt">
             {@pattern} · generation {@generation} · {@live} cells
+            <span :if={!@detection} id="detection-off"> · stall detection off</span>
           </span>
         </div>
 
@@ -113,7 +122,7 @@ defmodule AgolWeb.ScreensaverLive do
           <div class="agol-panel bg-base-100 text-base-content rounded-box p-6 space-y-4 max-w-md">
             <h2 class="agol-glow text-lg font-semibold">The board stalled</h2>
             <p class="agol-prompt">
-              {@stalled.pattern} {stall_text(@stalled.reason)} after {@stalled.generation} generations.
+              {@stalled.pattern} {stall_text(@stalled.reason)} after {generations(@stalled.generation)}.
             </p>
             <p class="agol-prompt agol-cursor">Choose the next mode:</p>
             <div class="flex flex-col gap-2">
@@ -124,6 +133,14 @@ defmodule AgolWeb.ScreensaverLive do
                 phx-value-mode="screensaver"
               >
                 <.icon name="tabler-player-play" class="size-4" /> Screensaver
+              </button>
+              <button
+                :if={@stalled.reason != :empty}
+                id="continue-anyway"
+                class="btn btn-outline"
+                phx-click="continue"
+              >
+                <.icon name="tabler-player-track-next" class="size-4" /> Continue anyway
               </button>
               <button class="btn" disabled>
                 <.icon name="tabler-users" class="size-4" /> Two-colour placement (coming soon)
@@ -137,6 +154,9 @@ defmodule AgolWeb.ScreensaverLive do
     </div>
     """
   end
+
+  defp generations(1), do: "1 generation"
+  defp generations(n), do: "#{n} generations"
 
   defp stall_text(:empty), do: "died out"
   defp stall_text({:repeat, 1}), do: "stopped changing"

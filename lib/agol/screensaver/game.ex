@@ -6,9 +6,11 @@ defmodule Agol.Screensaver.Game do
   The game broadcasts on `topic(id)`:
 
     * `{:generation, %{generation: n, board: board, live: count, pattern: name}}`
-    * `{:stalled, %{generation: n, reason: reason, pattern: name}}` – then the game stops.
+    * `{:stalled, %{generation: n, reason: reason, pattern: name}}` – then the game pauses.
 
-  The game also stops when the `:viewer` process exits.
+  A paused game resumes with `continue/1` ("continue anyway"); stall detection
+  is then off for the rest of the run. The game stops with `stop/1` or when the
+  `:viewer` process exits.
   """
   use GenServer, restart: :temporary
 
@@ -33,8 +35,18 @@ defmodule Agol.Screensaver.Game do
 
   def topic(id), do: "screensaver:#{id}"
 
-  @doc "Advances one generation. Only for `interval: :manual`."
+  @doc "Advances one generation. Only for `interval: :manual`. Returns `:stalled` when paused."
   def tick(pid), do: GenServer.call(pid, :tick)
+
+  @doc "Resumes a paused (stalled) game with stall detection turned off."
+  def continue(pid), do: GenServer.call(pid, :continue)
+
+  @doc "Stops the game. Does nothing if it has already stopped."
+  def stop(pid) do
+    GenServer.stop(pid, :normal)
+  catch
+    :exit, _ -> :ok
+  end
 
   @impl true
   def init(opts) do
@@ -57,6 +69,7 @@ defmodule Agol.Screensaver.Game do
           config[:random_density]
         ),
       generation: 0,
+      status: :running,
       detector: StallDetector.new(config[:stall])
     }
 
@@ -67,17 +80,29 @@ defmodule Agol.Screensaver.Game do
   def handle_continue(:start, state), do: state |> publish() |> schedule()
 
   @impl true
-  def handle_info(:tick, state), do: state |> advance() |> publish() |> schedule()
+  def handle_info(:tick, %{status: :running} = state),
+    do: state |> advance() |> publish() |> schedule()
+
+  def handle_info(:tick, state), do: {:noreply, state}
 
   def handle_info({:DOWN, _ref, :process, _pid, _reason}, state), do: {:stop, :normal, state}
 
   @impl true
+  def handle_call(:tick, _from, %{status: :stalled} = state), do: {:reply, :stalled, state}
+
   def handle_call(:tick, _from, state) do
     case state |> advance() |> publish() do
-      {:stop, :normal, state} -> {:stop, :normal, :stalled, state}
+      {:stalled, state} -> {:reply, :stalled, state}
       {:ok, state} -> {:reply, :ok, state}
     end
   end
+
+  def handle_call(:continue, _from, %{status: :stalled} = state) do
+    {:noreply, state} = schedule({:ok, %{state | status: :running, detector: nil}})
+    {:reply, :ok, state}
+  end
+
+  def handle_call(:continue, _from, state), do: {:reply, {:error, :not_stalled}, state}
 
   defp initial_board(%{kind: :random}, width, height, density),
     do: Board.random(width, height, density)
@@ -103,7 +128,7 @@ defmodule Agol.Screensaver.Game do
        }}
     )
 
-    case StallDetector.check(state.detector, state.board) do
+    case check(state) do
       {:ok, detector} ->
         {:ok, %{state | detector: detector}}
 
@@ -113,11 +138,15 @@ defmodule Agol.Screensaver.Game do
           {:stalled, %{generation: state.generation, reason: reason, pattern: state.pattern}}
         )
 
-        {:stop, :normal, %{state | detector: detector}}
+        {:stalled, %{state | status: :stalled, detector: detector}}
     end
   end
 
-  defp schedule({:stop, :normal, state}), do: {:stop, :normal, state}
+  # After "continue anyway" the detector is nil: no more stall checks.
+  defp check(%{detector: nil}), do: {:ok, nil}
+  defp check(state), do: StallDetector.check(state.detector, state.board)
+
+  defp schedule({:stalled, state}), do: {:noreply, state}
   defp schedule({:ok, %{interval: :manual} = state}), do: {:noreply, state}
 
   defp schedule({:ok, state}) do
