@@ -26,25 +26,7 @@ Use only the classic B3/S23 rule, or allow configurable rules (HighLife B36/S23,
 - Whether other modes get configurable rules is still open.
 Status: partly decided
 
-### #005 – Grid edges
-A wrap-around grid (torus), a fixed size with dead borders, or a sparse "infinite" grid?
-Status: open
-
 ## Architecture
-
-### #006 – Who runs the simulation
-Server-authoritative (the server computes and broadcasts each generation), or lockstep (clients compute it; the server only orders player inputs)?
-Leaning: start server-authoritative.
-Status: open
-
-### #007 – LiveView vs. Phoenix Channels
-LiveView for the whole app, or a dedicated Channel for streaming the grid?
-Leaning: LiveView, plus a JS hook that draws the grid and receives updates via `push_event`. Add a Channel only if needed.
-Status: open
-
-### #009 – Update format
-How do we send each generation: the full board, only the changed cells, or a binary encoding?
-Status: open
 
 ### #010 – Simulation engine
 Plain Elixir, Nx (matrix operations), or a Rust NIF via Rustler?

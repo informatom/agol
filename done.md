@@ -11,6 +11,12 @@ Do games run in real time, turn by turn, or does it depend on the mode?
 - Typical later modes: **turn by turn, 2 players**.
 Status: decided
 
+### #005 – Grid edges
+A wrap-around grid (torus), a fixed size with dead borders, or a sparse "infinite" grid?
+- **Wrap-around (torus).** The left edge neighbours the right edge, the top neighbours the bottom.
+- Patterns keep living at the edges, and gliders come back around, so stall detection (#014) also catches them.
+Status: decided
+
 ## Screensaver mode
 
 ### #012 – Starting pattern
@@ -29,11 +35,28 @@ Status: decided (revisit after measuring)
 What happens when every cell is dead, or the board only repeats itself (still lifes and oscillators)?
 - **If we can detect it: stop the simulation and ask the user which mode to play next.**
 - Detection: an empty board is easy to spot. Repetition can be found by keeping hashes of the last N generations and checking whether the current board matches one of them. This catches still lifes and oscillators with a period up to N.
-- Gliders flying forever are only caught this way on a wrap-around grid, where they eventually return to the same position (depends on #005).
+- The grid wraps around (#005), so gliders flying forever eventually return to the same position and are caught too.
 - N: see #017.
 Status: decided
 
 ## Architecture
+
+### #006 – Who runs the simulation
+Server-authoritative, or lockstep (browsers compute; the server only orders player inputs)?
+- **Server-authoritative.** The game process computes each generation and sends it to the browsers. Simple, no cheating, all players see the same board.
+Status: decided
+
+### #007 – LiveView vs. Phoenix Channels
+LiveView for the whole app, or a dedicated Channel for streaming the grid?
+- **LiveView only.** The LiveView pushes each generation to the canvas hook with `push_event`. One connection.
+- Add a dedicated Channel later only if measurements show a need.
+Status: decided
+
+### #009 – Update format
+How do we send each generation: the full board, only the changed cells, or a binary encoding?
+- **Full board every generation, then measure.** Simplest and always correct.
+- Optimise (changed cells only, binary bitmap) only if measurements show a need.
+Status: decided
 
 ### #018 – Application framework
 Which frameworks do we build the app on?
