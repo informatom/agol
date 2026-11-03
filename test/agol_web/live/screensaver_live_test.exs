@@ -27,6 +27,18 @@ defmodule AgolWeb.ScreensaverLiveTest do
     assert render(view) =~ "Diehard · generation 0 · 7 cells"
   end
 
+  test "has a paper - system - matrix theme switcher", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/")
+
+    for theme <- ["paper", "system", "matrix"] do
+      assert has_element?(view, ~s(#theme-toggle button[data-phx-theme="#{theme}"]))
+    end
+
+    assert has_element?(view, "#theme-paper .tabler-sun")
+    assert has_element?(view, "#theme-system .tabler-device-desktop")
+    assert has_element?(view, "#theme-matrix .tabler-moon")
+  end
+
   test "pushes each generation to the canvas hook", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/")
     assert_push_event(view, "board", %{generation: 0, cells: cells})

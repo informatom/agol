@@ -17,6 +17,7 @@ const opts: BoardOptions = {
   height: 2,
   cellSize: 10,
   background: "black",
+  ghost: "grey",
   colours: ["", "green", "pink"],
 }
 
@@ -34,14 +35,14 @@ describe("decodeCells", () => {
 describe("drawBoard", () => {
   it("clears the whole board with the background first", () => {
     const {ctx, calls} = fakeCtx()
-    drawBoard(ctx, new Uint8Array(6), opts)
+    drawBoard(ctx, new Uint8Array(6), null, opts)
     expect(calls).toEqual([{fill: "black", rect: [0, 0, 30, 20]}])
   })
 
   it("draws live cells at their grid position with a 1 px gap", () => {
     const {ctx, calls} = fakeCtx()
     // Row 0: dead, alive, dead. Row 1: dead, dead, colour 2.
-    drawBoard(ctx, new Uint8Array([0, 1, 0, 0, 0, 2]), opts)
+    drawBoard(ctx, new Uint8Array([0, 1, 0, 0, 0, 2]), null, opts)
     expect(calls.slice(1)).toEqual([
       {fill: "green", rect: [10, 0, 9, 9]},
       {fill: "pink", rect: [20, 10, 9, 9]},
@@ -50,12 +51,30 @@ describe("drawBoard", () => {
 
   it("falls back to colour 1 for unknown colour values", () => {
     const {ctx, calls} = fakeCtx()
-    drawBoard(ctx, new Uint8Array([7, 0, 0, 0, 0, 0]), opts)
+    drawBoard(ctx, new Uint8Array([7, 0, 0, 0, 0, 0]), null, opts)
     expect(calls[1].fill).toBe("green")
   })
 
   it("rejects a board of the wrong size", () => {
     const {ctx} = fakeCtx()
-    expect(() => drawBoard(ctx, new Uint8Array(5), opts)).toThrow("expected 6 cells, got 5")
+    expect(() => drawBoard(ctx, new Uint8Array(5), null, opts)).toThrow("expected 6 cells, got 5")
+  })
+
+  it("draws cells that just died as ghosts, below the live cells", () => {
+    const {ctx, calls} = fakeCtx()
+    const previous = new Uint8Array([1, 1, 0, 0, 0, 0])
+    const cells = new Uint8Array([0, 1, 1, 0, 0, 0])
+    drawBoard(ctx, cells, previous, opts)
+    expect(calls.slice(1)).toEqual([
+      {fill: "grey", rect: [0, 0, 9, 9]},
+      {fill: "green", rect: [10, 0, 9, 9]},
+      {fill: "green", rect: [20, 0, 9, 9]},
+    ])
+  })
+
+  it("ignores a previous board of a different size", () => {
+    const {ctx, calls} = fakeCtx()
+    drawBoard(ctx, new Uint8Array(6), new Uint8Array([1, 1]), opts)
+    expect(calls).toHaveLength(1)
   })
 })

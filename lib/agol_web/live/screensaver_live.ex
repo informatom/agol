@@ -78,7 +78,7 @@ defmodule AgolWeb.ScreensaverLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <div class="min-h-screen bg-[#05080c] text-gray-200 flex items-center justify-center">
+    <div class="agol-screen min-h-screen bg-base-100 text-base-content flex items-center justify-center">
       <div class="relative">
         <canvas
           id="board"
@@ -89,24 +89,33 @@ defmodule AgolWeb.ScreensaverLive do
           data-cell-size={@board[:cell_size]}
           width={@board[:width] * @board[:cell_size]}
           height={@board[:height] * @board[:cell_size]}
-          class="block max-w-full h-auto"
+          class="agol-board block max-w-full h-auto"
         ></canvas>
 
-        <div id="status" class="absolute top-2 left-2 text-xs font-mono bg-black/60 px-2 py-1 rounded">
-          <span :if={@pattern}>{@pattern} · generation {@generation} · {@live} cells</span>
+        <div
+          id="status"
+          class="agol-glow absolute top-2 left-2 text-xs bg-base-100/80 px-2 py-1 rounded-box"
+        >
+          <span :if={@pattern} class="agol-prompt">
+            {@pattern} · generation {@generation} · {@live} cells
+          </span>
+        </div>
+
+        <div class="absolute top-2 right-2 w-28">
+          <Layouts.theme_toggle />
         </div>
 
         <div
           :if={@stalled}
           id="next-mode"
-          class="absolute inset-0 flex items-center justify-center bg-black/60"
+          class="absolute inset-0 flex items-center justify-center bg-base-100/60"
         >
-          <div class="bg-base-100 text-base-content rounded-box shadow-xl p-6 space-y-4 max-w-md">
-            <h2 class="text-lg font-semibold">The board stalled</h2>
-            <p>
+          <div class="agol-panel bg-base-100 text-base-content rounded-box p-6 space-y-4 max-w-md">
+            <h2 class="agol-glow text-lg font-semibold">The board stalled</h2>
+            <p class="agol-prompt">
               {@stalled.pattern} {stall_text(@stalled.reason)} after {@stalled.generation} generations.
             </p>
-            <p>Choose the next mode:</p>
+            <p class="agol-prompt agol-cursor">Choose the next mode:</p>
             <div class="flex flex-col gap-2">
               <button
                 id="mode-screensaver"
@@ -114,9 +123,11 @@ defmodule AgolWeb.ScreensaverLive do
                 phx-click="next_mode"
                 phx-value-mode="screensaver"
               >
-                Screensaver
+                <.icon name="tabler-player-play" class="size-4" /> Screensaver
               </button>
-              <button class="btn" disabled>Two-colour placement (coming soon)</button>
+              <button class="btn" disabled>
+                <.icon name="tabler-users" class="size-4" /> Two-colour placement (coming soon)
+              </button>
             </div>
           </div>
         </div>
