@@ -17,8 +17,9 @@ Ruleset (decided; replaces the earlier two-colour Life idea):
 6. **Time:** no time limit per turn (for now).
 7. **Colours:** player 1 picks one of 10 colours; player 2 picks from a reduced set that contrasts with player 1's colour.
 
-Open:
-- The 10 colours. Proposal: each colour has an identity (e.g. "red") with one variant per theme: dark, ink-like for paper, neon for matrix. Each viewer sees their own theme's variant. "Contrasting" works on identities: the colours sit on a wheel, and player 2 can't pick player 1's colour or its two neighbours (7 left).
+Implemented (`lib/agol/five_in_a_row/`, with tests):
+- No legal move left = draw. Five **or more** in a row wins.
+- The 10 colours: each colour has an identity (e.g. "red") with one variant per theme: dark, ink-like for paper, neon for matrix. Each viewer sees their own theme's variant. "Contrasting" works on identities: the colours sit on a wheel, and player 2 can't pick player 1's colour or its two neighbours (7 left).
 
   | # | Colour | Paper | Matrix |
   |---|---|---|---|
@@ -32,7 +33,11 @@ Open:
   | 8 | blue | `#1f4fa3` | `#3d7bff` |
   | 9 | violet | `#6a3fb5` | `#b46bff` |
   | 10 | magenta | `#a0287a` | `#ff3dd8` |
-- Implemented in `lib/agol/five_in_a_row/rules.ex` (with tests): no legal move left = draw; five **or more** in a row wins.
+
+Open:
+- Confirm that six or more in a row also wins (classic "freestyle"), or require exactly five?
+- Tune the colour values after playing with them (CSS variables `--colour-*` in `assets/css/app.css`).
+- A time limit per turn, if games drag on (rule 6).
 Status: partly decided
 
 ### #022 – Multiplayer board size
@@ -76,6 +81,26 @@ Status: open
 Anyone with the link can watch a running game.
 - Show how many people are watching?
 - List running games in the lobby so others can watch?
+Status: open
+
+## Screensaver
+
+### #032 – Restart on window resize?
+A resized window only applies to the next game (#001); the running board keeps its size.
+- Restart right away with the new size, or keep it as it is?
+Status: open
+
+## Housekeeping
+
+### #030 – Leftovers from the generators
+- `README.md` is still Phoenix's default text: describe agol, how to set it up and run the tests.
+- Rustler: the Elixir package is 0.38, the Rust crate 0.39 (the generator picked the newest crate). Align them.
+Status: open
+
+### #031 – Service worker on a shared localhost port
+The PWA's service worker is registered for `http://localhost:4000`. Other Phoenix projects on the same laptop usually also run on port 4000, so agol's worker would answer for them too: network first (mostly harmless), but when such a server is down, the browser shows agol's offline page.
+- Run agol in dev on its own port (e.g. 4100)?
+- Or only register the worker in production?
 Status: open
 
 ## Operations
