@@ -4,6 +4,12 @@ Decided questions and finished items, moved here from [backlog.md](backlog.md). 
 
 ## Gameplay
 
+### #001 – Board size and players per game
+How big are the boards, and how many players can join one game?
+- Board size: **190 × 90 cells** (17,100 cells), 10 × 10 px each, so 1900 × 900 px. Fits a normal browser window on a Full HD screen without scrolling.
+- Players: **1 (screensaver) or 2.** No work for 3+ players now, but don't hard-code 2 where it's cheap to avoid (e.g. store players as a list).
+Status: decided
+
 ### #002 – Real-time or turn-based
 Do games run in real time, turn by turn, or does it depend on the mode?
 - **It depends on the mode.**
@@ -11,10 +17,30 @@ Do games run in real time, turn by turn, or does it depend on the mode?
 - Typical later modes: **turn by turn, 2 players**.
 Status: decided
 
+### #003 – Game modes
+Which modes do we build, and in which order?
+1. **Screensaver** (#002).
+2. **Two-colour placement:** each turn a player places cells in their colour, then the board runs a few generations. Newborn cells take the majority colour of their 3 parents (Immigration rules). Most cells at the end wins. Details: #020 in backlog.
+- Later candidates: shared sandbox, pattern duel, cell-by-cell duel, solo puzzles.
+Status: decided
+
+### #004 – Rules
+Only B3/S23, or other rule sets?
+- **The rule is a setting** on each mode/game, stored in B/S notation (e.g. `B3/S23`).
+- Start with B3/S23 only. The Rust step function takes the rule as a parameter, so other rules (HighLife, Seeds, …) are a config change later.
+Status: decided
+
 ### #005 – Grid edges
 A wrap-around grid (torus), a fixed size with dead borders, or a sparse "infinite" grid?
 - **Wrap-around (torus).** The left edge neighbours the right edge, the top neighbours the bottom.
 - Patterns keep living at the edges, and gliders come back around, so stall detection (#014) also catches them.
+Status: decided
+
+### #011 – Accounts
+Accounts or anonymous play?
+- **Anonymous first.** Players pick a nickname; no sign-up.
+- Accounts (AshAuthentication) come later, e.g. for saved patterns, game history and leaderboards.
+- Joining and recognising anonymous players: #021 in backlog.
 Status: decided
 
 ## Screensaver mode

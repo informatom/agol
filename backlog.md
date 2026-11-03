@@ -5,31 +5,22 @@ Decided items move to [done.md](done.md) and keep their number.
 
 Status: `open` · `partly decided` · `decided` · `deferred`
 
-## Gameplay
+## Two-colour placement mode
 
-### #001 – Board size and players per game
-How big are the boards, and how many players can join one game?
-- Board size: **190 × 90 cells** (17,100 cells), 10 × 10 px each, so 1900 × 900 px. Fits a normal browser window on a Full HD screen without scrolling.
-- Players per game: depends on the mode. Screensaver: 1 (watching only). Typical games: 2 (see #002 in done.md). Whether modes with more than 2 players exist is still open.
-Status: partly decided
+### #020 – Two-colour placement: rules and values
+- How many cells does a player place per turn (K)?
+- How many generations run after each turn (M)?
+- How many rounds per game (R), or play until one colour is gone?
+- Where can a player place cells: anywhere on empty cells, only in their own half, or also on top of enemy cells?
+- Do both players place at the same time (hidden), or one after the other?
+- What happens on a tie?
+Note: the Rust step function must track colours (newborn cell takes the majority colour of its 3 parents).
+Status: open
 
-### #003 – Game modes
-Which modes do we build, and in which order?
-Candidates: shared sandbox, two-colour battle (Immigration), turn-based placement, pattern duel, solo puzzles.
-- First mode: screensaver (see #002 in done.md).
-- Which 2-player turn-based modes come next is still open.
-Status: partly decided
-
-### #004 – Rules
-Use only the classic B3/S23 rule, or allow configurable rules (HighLife B36/S23, Seeds B2/S, …)?
-- Screensaver mode uses B3/S23.
-- Whether other modes get configurable rules is still open.
-Status: partly decided
-
-## Product
-
-### #011 – Accounts and saved data
-Do we need accounts, saved patterns, and leaderboards, or are anonymous rooms enough at first?
+### #021 – Starting and joining a game (anonymous)
+- How does player 2 join: a shareable link, a lobby list of open games, or both?
+- How is an anonymous player recognised again after a page reload (session cookie)?
+- What happens when a player leaves or disconnects mid-game?
 Status: open
 
 ## Operations
