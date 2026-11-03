@@ -30,6 +30,7 @@ config :agol, AgolWeb.Endpoint,
   secret_key_base: "E/bAN2wZjeJFbu2GMLb3SzzLMVZ6+b3mlIhl4oVjudCIcDxwVoa3Bb0krE58hPUh",
   watchers: [
     esbuild: {Esbuild, :install_and_run, [:agol, ~w(--sourcemap=inline --watch)]},
+    esbuild_sw: {Esbuild, :install_and_run, [:sw, ~w(--watch)]},
     tailwind: {Tailwind, :install_and_run, [:agol, ~w(--watch)]}
   ]
 

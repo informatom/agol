@@ -93,10 +93,11 @@ defmodule Agol.MixProject do
       "ecto.reset": ["ecto.drop", "ecto.setup"],
       test: ["ash.setup --quiet", "test"],
       "assets.setup": ["tailwind.install --if-missing", "esbuild.install --if-missing"],
-      "assets.build": ["compile", "tailwind agol", "esbuild agol"],
+      "assets.build": ["compile", "tailwind agol", "esbuild agol", "esbuild sw"],
       "assets.deploy": [
         "tailwind agol --minify",
         "esbuild agol --minify",
+        "esbuild sw --minify",
         "phx.digest"
       ],
       precommit: [

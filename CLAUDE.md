@@ -18,6 +18,7 @@ A multiplayer Game of Life built with Phoenix, LiveView and Ash. The project is 
 - `lib/agol/patterns/` – Ash pattern library; `priv/patterns/*.rle` are imported by `priv/repo/seeds.exs`.
 - `lib/agol/screensaver/game.ex` – one GenServer per running screensaver.
 - `lib/agol_web/live/screensaver_live.ex` + `assets/js/hooks/board.ts` – page and canvas hook.
+- PWA: `priv/static/manifest.json`, `priv/static/icons/` (from `icon.svg`), `priv/static/offline.html`, and `assets/js/sw.ts` (built to `priv/static/sw.js` by the esbuild `sw` profile; network first, pages never cached).
 - Tuning values (board size, speed, density, stall detection) live in `config/config.exs`.
 
 ## Working with decisions

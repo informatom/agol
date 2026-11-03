@@ -27,6 +27,8 @@ agol-*.tar
 
 # Ignore assets that are produced by build tools.
 /priv/static/assets/
+# Built from assets/js/sw.ts
+/priv/static/sw.js
 
 # Ignore digested assets cache.
 /priv/static/cache_manifest.json

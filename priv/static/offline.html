@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>agol · offline</title>
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <script>
+    // Same theme choice as the app (localStorage "phx:theme": paper / matrix / system).
+    (() => {
+      let theme = null
+      try { theme = localStorage.getItem("phx:theme") } catch (_) {}
+      if (theme !== "paper" && theme !== "matrix") {
+        theme = matchMedia("(prefers-color-scheme: dark)").matches ? "matrix" : "paper"
+      }
+      document.documentElement.dataset.theme = theme
+    })()
+  </script>
+  <style>
+    :root, [data-theme=paper] {
+      --bg: #f4f1ea; --fg: #2b2823; --line: #d9d2c2;
+      --font: "Literata", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    }
+    [data-theme=matrix] {
+      --bg: #010402; --fg: #00ff41; --line: #0a2214;
+      --font: "JetBrains Mono", "Fira Code", "DejaVu Sans Mono", ui-monospace, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 16px;
+      background: var(--bg); color: var(--fg); font-family: var(--font);
+    }
+    main { max-width: 28rem; border: 1px solid var(--fg); padding: 1.5rem; }
+    h1 { font-size: 1.125rem; margin: 0 0 1rem; }
+    p { margin: 0 0 1rem; line-height: 1.5; }
+    button {
+      font: inherit; color: var(--bg); background: var(--fg); border: 0;
+      padding: 0.5rem 1rem; cursor: pointer;
+    }
+    [data-theme=matrix] main { text-transform: uppercase; letter-spacing: 0.06em; box-shadow: 0 0 24px rgba(0, 255, 65, 0.25); }
+    [data-theme=matrix] h1 { text-shadow: 0 0 6px currentColor; }
+    [data-theme=matrix] p::before { content: "> "; }
+    [data-theme=paper] main { box-shadow: 4px 4px 0 var(--line); }
+    [data-theme=paper] h1 { font-style: italic; border-bottom: 1px solid var(--line); padding-bottom: 0.5rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>No connection</h1>
+    <p>agol runs its Game of Life on the server, and the server can't be reached right now.</p>
+    <button type="button" onclick="location.reload()">Try again</button>
+  </main>
+</body>
+</html>

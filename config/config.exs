@@ -102,6 +102,11 @@ config :esbuild,
       ~w(js/app.js --bundle --target=es2022 --outdir=../priv/static/assets/js --external:/fonts/* --external:/images/* --alias:@=.),
     cd: Path.expand("../assets", __DIR__),
     env: %{"NODE_PATH" => [Path.expand("../deps", __DIR__), Mix.Project.build_path()]}
+  ],
+  # Service worker (PWA): must be served from the root, at /sw.js
+  sw: [
+    args: ~w(js/sw.ts --bundle --target=es2022 --format=iife --outfile=../priv/static/sw.js),
+    cd: Path.expand("../assets", __DIR__)
   ]
 
 # Configure tailwind (the version is required)
