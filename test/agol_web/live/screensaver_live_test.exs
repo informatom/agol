@@ -63,7 +63,7 @@ defmodule AgolWeb.ScreensaverLiveTest do
     assert_push_event(view, "board", %{generation: 1, width: 50, height: 30})
 
     Enum.each(2..130, fn _ -> Game.tick(game(view)) end)
-    view |> element("#mode-screensaver") |> render_click()
+    view |> form("#next-mode-form") |> render_submit()
     assert_push_event(view, "board", %{generation: 0, width: 80, height: 45})
   end
 
@@ -99,7 +99,7 @@ defmodule AgolWeb.ScreensaverLiveTest do
     assert html =~ "The board stalled"
     assert html =~ "Diehard died out after 130 generations"
 
-    view |> element("#mode-screensaver") |> render_click()
+    view |> form("#next-mode-form") |> render_submit()
 
     refute render(view) =~ "The board stalled"
     assert game(view) != first
@@ -139,9 +139,70 @@ defmodule AgolWeb.ScreensaverLiveTest do
     ref = Process.monitor(old)
     Enum.each(1..130, fn _ -> Game.tick(old) end)
 
-    view |> element("#mode-screensaver") |> render_click()
+    view |> form("#next-mode-form") |> render_submit()
     assert_receive {:DOWN, ^ref, :process, ^old, :normal}
     refute has_element?(view, "#detection-off")
+  end
+
+  defp stall(view), do: Enum.each(1..130, fn _ -> Game.tick(game(view)) end)
+
+  test "the stall dialog lists the modes with descriptions", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/")
+    stall(view)
+
+    assert has_element?(view, "#mode-screensaver", "Watch a pattern evolve on its own.")
+    assert has_element?(view, ~s(#mode-screensaver input[type=radio][checked]))
+    assert has_element?(view, "#mode-two_colour", "coming soon")
+    assert has_element?(view, ~s(#mode-two_colour input[type=radio][disabled]))
+  end
+
+  test "the screensaver offers Random pick and every library pattern", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/")
+    # Added after the start (so the running game is Diehard) and shown anyway.
+    Agol.Patterns.upsert_pattern!(%{name: "Random", kind: :random})
+    stall(view)
+
+    assert has_element?(view, ~s(#next-pattern input[type=radio][value=""][checked]))
+    assert has_element?(view, ~s(#next-pattern input[value="Diehard"]))
+    assert has_element?(view, ~s(#next-pattern input[value="Random"]))
+
+    for label <- ["Random pick", "Diehard", "Random cells"] do
+      assert has_element?(view, "#next-pattern label", label)
+    end
+
+    refute has_element?(view, "select")
+  end
+
+  test "starting with a chosen pattern runs that pattern", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/")
+    Agol.Patterns.upsert_pattern!(%{name: "Block", kind: :rle, rle: "x = 2, y = 2\n2o$2o!"})
+    stall(view)
+
+    view |> form("#next-mode-form", %{mode: "screensaver", pattern: "Block"}) |> render_submit()
+
+    assert render(view) =~ "Block · generation 0 · 4 cells"
+  end
+
+  test "the dialog remembers the last choice", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/")
+    Agol.Patterns.upsert_pattern!(%{name: "Block", kind: :rle, rle: "x = 2, y = 2\n2o$2o!"})
+    stall(view)
+
+    view |> form("#next-mode-form", %{pattern: "Block"}) |> render_change()
+    view |> form("#next-mode-form") |> render_submit()
+    assert Game.tick(game(view)) == :stalled
+
+    assert has_element?(view, ~s(#next-pattern input[value="Block"][checked]))
+  end
+
+  test "an unavailable mode can't be started", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/")
+    first = game(view)
+    stall(view)
+
+    render_submit(view, "start_next", %{"mode" => "two_colour"})
+    assert game(view) == first
+    assert render(view) =~ "The board stalled"
   end
 
   test "the game stops when the page is closed", %{conn: conn} do

@@ -157,6 +157,10 @@ body {
 
 [data-theme=matrix] .agol-prompt::before { content: "> "; }
 
+[data-theme=matrix] .agol-chip:has(:checked) {
+  box-shadow: 0 0 10px rgba(0, 255, 65, 0.55);
+}
+
 [data-theme=matrix] .agol-cursor::after {
   content: "\2588";
   margin-left: 0.15em;

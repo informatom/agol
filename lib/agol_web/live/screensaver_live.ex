@@ -24,16 +24,37 @@ defmodule AgolWeb.ScreensaverLive do
         generation: 0,
         live: 0,
         stalled: nil,
-        detection: true
+        detection: true,
+        modes: Agol.Modes.list(),
+        patterns: [],
+        next: %{mode: "screensaver", pattern: ""}
       )
       |> assign(page_title: "Screensaver")
 
-    {:ok, if(connected?(socket), do: start_game(socket), else: socket)}
+    socket =
+      if connected?(socket),
+        do:
+          socket
+          |> assign(patterns: load_patterns())
+          |> start_game(),
+        else: socket
+
+    {:ok, socket}
   end
 
   @impl true
-  def handle_event("next_mode", %{"mode" => "screensaver"}, socket) do
-    {:noreply, start_game(socket)}
+  # The dialog remembers the last choice, so it opens with it next time.
+  def handle_event("select_next", params, socket) do
+    {:noreply, assign(socket, next: next_choice(params, socket.assigns.next))}
+  end
+
+  def handle_event("start_next", params, socket) do
+    next = next_choice(params, socket.assigns.next)
+
+    case Agol.Modes.available(next.mode) do
+      %{id: "screensaver"} -> {:noreply, socket |> assign(next: next) |> start_game()}
+      nil -> {:noreply, assign(socket, next: next)}
+    end
   end
 
   def handle_event("viewport", viewport, socket),
@@ -57,14 +78,16 @@ defmodule AgolWeb.ScreensaverLive do
      })}
   end
 
-  def handle_info({:stalled, stall}, socket), do: {:noreply, assign(socket, stalled: stall)}
+  # Reload the library when the dialog opens, so new patterns show up.
+  def handle_info({:stalled, stall}, socket),
+    do: {:noreply, assign(socket, stalled: stall, patterns: load_patterns())}
 
   defp start_game(socket) do
     if socket.assigns.topic, do: Phoenix.PubSub.unsubscribe(Agol.PubSub, socket.assigns.topic)
     if socket.assigns.game, do: Game.stop(socket.assigns.game)
 
     id = System.unique_integer([:positive])
-    pattern = pick_pattern()
+    pattern = pick_pattern(socket.assigns.patterns, socket.assigns.next.pattern)
     board = board_assign(socket.assigns.viewport)
     :ok = Phoenix.PubSub.subscribe(Agol.PubSub, Game.topic(id))
 
@@ -93,13 +116,21 @@ defmodule AgolWeb.ScreensaverLive do
     %{width: width, height: height, cell_size: config[:cell_size]}
   end
 
-  # A random pick from the library (#012). Falls back to a random board if
-  # the library hasn't been seeded yet.
-  defp pick_pattern do
-    case Agol.Patterns.list_patterns!() do
-      [] -> %{name: "Random", kind: :random}
-      patterns -> Enum.random(patterns)
-    end
+  defp load_patterns, do: Enum.sort_by(Agol.Patterns.list_patterns!(), & &1.name)
+
+  defp next_choice(params, current) do
+    %{
+      mode: Map.get(params, "mode", current.mode),
+      pattern: Map.get(params, "pattern", current.pattern)
+    }
+  end
+
+  # The chosen pattern, or a random pick from the library (#012) for "".
+  # Falls back to a random board if the library hasn't been seeded yet.
+  defp pick_pattern([], _name), do: %{name: "Random", kind: :random}
+
+  defp pick_pattern(patterns, name) do
+    Enum.find(patterns, &(&1.name == name)) || Enum.random(patterns)
   end
 
   @impl true
@@ -121,7 +152,7 @@ defmodule AgolWeb.ScreensaverLive do
 
         <div
           id="status"
-          class="agol-glow absolute top-2 left-2 text-xs bg-base-100/80 px-2 py-1 rounded-box"
+          class="agol-panel agol-glow absolute top-3 left-3 text-base bg-base-100 text-base-content px-4 py-2 rounded-box"
         >
           <span :if={@pattern} class="agol-prompt">
             {@pattern} · generation {@generation} · {@live} cells
@@ -138,33 +169,87 @@ defmodule AgolWeb.ScreensaverLive do
           id="next-mode"
           class="absolute inset-0 flex items-center justify-center bg-base-100/60"
         >
-          <div class="agol-panel bg-base-100 text-base-content rounded-box p-6 space-y-4 max-w-md">
+          <div class="agol-panel bg-base-100 text-base-content rounded-box p-6 space-y-4 max-w-lg max-h-full overflow-y-auto">
             <h2 class="agol-glow text-lg font-semibold">The board stalled</h2>
             <p class="agol-prompt">
               {@stalled.pattern} {stall_text(@stalled.reason)} after {generations(@stalled.generation)}.
             </p>
             <p class="agol-prompt agol-cursor">Choose the next mode:</p>
-            <div class="flex flex-col gap-2">
-              <button
-                id="mode-screensaver"
-                class="btn btn-primary"
-                phx-click="next_mode"
-                phx-value-mode="screensaver"
-              >
-                <.icon name="tabler-player-play" class="size-4" /> Screensaver
-              </button>
-              <button
-                :if={@stalled.reason != :empty}
-                id="continue-anyway"
-                class="btn btn-outline"
-                phx-click="continue"
-              >
-                <.icon name="tabler-player-track-next" class="size-4" /> Continue anyway
-              </button>
-              <button class="btn" disabled>
-                <.icon name="tabler-users" class="size-4" /> Two-colour placement (coming soon)
-              </button>
-            </div>
+
+            <form
+              id="next-mode-form"
+              phx-change="select_next"
+              phx-submit="start_next"
+              class="space-y-4"
+            >
+              <fieldset class="space-y-2">
+                <legend class="sr-only">Mode</legend>
+                <div
+                  :for={mode <- @modes}
+                  id={"mode-#{mode.id}"}
+                  class={[
+                    "rounded-box border border-base-300 p-3",
+                    mode.available && "hover:border-primary",
+                    !mode.available && "opacity-50"
+                  ]}
+                >
+                  <label class={["flex gap-3 items-start", mode.available && "cursor-pointer"]}>
+                    <input
+                      type="radio"
+                      name="mode"
+                      value={mode.id}
+                      checked={@next.mode == mode.id}
+                      disabled={!mode.available}
+                      class="radio radio-primary radio-sm mt-1"
+                    />
+                    <span class="flex-1 space-y-1">
+                      <span class="block font-semibold">
+                        {mode.name}
+                        <span :if={!mode.available} class="text-xs font-normal">(coming soon)</span>
+                      </span>
+                      <span class="block text-sm opacity-75">{mode.description}</span>
+                    </span>
+                  </label>
+
+                  <div
+                    :if={mode.id == "screensaver" and @next.mode == "screensaver"}
+                    id="next-pattern"
+                    role="radiogroup"
+                    aria-label="Starting pattern"
+                    class="grid grid-cols-2 sm:grid-cols-3 gap-1 mt-3 ml-7"
+                  >
+                    <label
+                      :for={{value, label} <- pattern_options(@patterns)}
+                      class="agol-chip [overflow-wrap:anywhere] cursor-pointer rounded-field border border-base-300 px-2 py-1 text-xs text-center hover:border-primary has-checked:bg-primary has-checked:text-primary-content has-checked:border-primary has-focus-visible:outline-2 has-focus-visible:outline-primary"
+                    >
+                      <input
+                        type="radio"
+                        name="pattern"
+                        value={value}
+                        checked={@next.pattern == value}
+                        class="sr-only"
+                      />
+                      {label}
+                    </label>
+                  </div>
+                </div>
+              </fieldset>
+
+              <div class="flex flex-wrap gap-2">
+                <button id="start-next" type="submit" class="btn btn-primary">
+                  <.icon name="tabler-player-play" class="size-4" /> Start
+                </button>
+                <button
+                  :if={@stalled.reason != :empty}
+                  id="continue-anyway"
+                  type="button"
+                  class="btn btn-outline"
+                  phx-click="continue"
+                >
+                  <.icon name="tabler-player-track-next" class="size-4" /> Continue anyway
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       </div>
@@ -173,6 +258,14 @@ defmodule AgolWeb.ScreensaverLive do
     </div>
     """
   end
+
+  # "" = random pick from the library; the library's own random entry is "Random cells".
+  defp pattern_options(patterns) do
+    [{"", "Random pick"} | Enum.map(patterns, &{&1.name, pattern_label(&1)})]
+  end
+
+  defp pattern_label(%{kind: :random}), do: "Random cells"
+  defp pattern_label(pattern), do: pattern.name
 
   defp generations(1), do: "1 generation"
   defp generations(n), do: "#{n} generations"

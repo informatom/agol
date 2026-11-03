@@ -30,6 +30,16 @@ Status: open
 - What happens when a player leaves or disconnects mid-game?
 Status: open
 
+## Screensaver
+
+### #023 – Spaceships stall too early
+The "flat population" stall rule (#014: live cells within 3 % over 10 generations) stops a lone Glider after 9 generations and the Lightweight spaceship about as fast. Both are nearly useless as screensaver patterns that way.
+Options:
+- Skip the population rule for small boards (e.g. fewer than 50 live cells), and rely on the exact-repeat check plus a long history.
+- Use a much longer window for the population rule (e.g. 200 generations instead of 10).
+- Let a moving pattern run until it wraps around and repeats exactly (a glider on a 96 × 47 board: 4 × lcm(96, 47) = 18,048 generations ≈ 1 hour at 5/s).
+Status: open
+
 ## Operations
 
 ### #016 – Deployment
