@@ -32,3 +32,31 @@ What happens when every cell is dead, or the board only repeats itself (still li
 - Gliders flying forever are only caught this way on a wrap-around grid, where they eventually return to the same position (depends on #005).
 - N: see #017.
 Status: decided
+
+## Architecture
+
+### #018 – Application framework
+Which frameworks do we build the app on?
+- **Phoenix + LiveView** for web and UI.
+- **Ash** for the domain: users (AshAuthentication), modes, patterns, games, players, results. The team knows Ash and has good results with it in other projects.
+- **OTP** (GenServer, Registry, DynamicSupervisor) for running games: one process per game holds the board in memory and ticks.
+- Ash stays out of the per-tick loop. Ash actions cover the moments that matter: start game, make a move, end game, save result.
+- Computing a generation is a separate function, see #010.
+Status: decided
+
+### #008 – Grid rendering in the browser
+How do we draw the grid: `<canvas>` (2D or WebGL) or HTML/SVG?
+- **Canvas 2D.** 190 × 90 cells at ~10 generations/s is easy for it.
+- HTML/SVG is ruled out: 17,100 DOM elements updated 10× per second is too slow.
+- WebGL/PixiJS only if we later need much bigger boards, zoom/pan or effects.
+Status: decided
+
+## Frontend
+
+### #019 – Frontend JS
+Alpine.js, Svelte, or something else?
+- **No Alpine, no Svelte for now.** App UI uses LiveView and its JS commands (`JS.show`, `JS.toggle`, …).
+- **Board: a LiveView hook in TypeScript** that owns the canvas, draws each generation (`handleEvent`) and sends input (`pushEvent`). Colocated hooks (LiveView 1.1) where it fits.
+- TypeScript chosen for type safety and better testability. esbuild only strips types, so add a `tsc --noEmit` check. Unit tests with Vitest.
+- LiveSvelte stays an option if a complex client-side editor (e.g. a pattern editor) is needed later.
+Status: decided

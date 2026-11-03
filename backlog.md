@@ -42,17 +42,13 @@ LiveView for the whole app, or a dedicated Channel for streaming the grid?
 Leaning: LiveView, plus a JS hook that draws the grid and receives updates via `push_event`. Add a Channel only if needed.
 Status: open
 
-### #008 – Grid rendering in the browser
-How do we draw the grid: `<canvas>` (2D or WebGL) or HTML/SVG?
-Leaning: canvas.
-Status: open
-
 ### #009 – Update format
 How do we send each generation: the full board, only the changed cells, or a binary encoding?
 Status: open
 
 ### #010 – Simulation engine
 Plain Elixir, Nx (matrix operations), or a Rust NIF via Rustler?
+Scope: only the function that computes the next generation from a board. The app itself is Phoenix + Ash (#018 in done.md).
 Leaning: plain Elixir behind a small interface, so we can swap it later.
 Status: open
 
