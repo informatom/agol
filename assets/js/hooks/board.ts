@@ -60,11 +60,20 @@ export function decodeCells(base64: string): Uint8Array {
   return cells
 }
 
+/** Optional extras, used by Five in a row (hooks/five.ts). */
+export interface DrawExtras {
+  /** Cell indices to mark, e.g. the winning row: a small background-coloured square inside. */
+  highlight?: number[]
+  /** A move preview: a slightly smaller square in the given colour. */
+  preview?: {index: number; colour: string} | null
+}
+
 export function drawBoard(
   ctx: Ctx2D,
   cells: Uint8Array,
   previous: Uint8Array | null,
   opts: BoardOptions,
+  extras: DrawExtras = {},
 ): void {
   const {width, height, cellSize, background, ghost, colours} = opts
   if (cells.length !== width * height) {
@@ -97,6 +106,19 @@ export function drawBoard(
       current = colour
     }
     rect(i)
+  }
+
+  const inset = (i: number, by: number) =>
+    ctx.fillRect((i % width) * cellSize + by, Math.floor(i / width) * cellSize + by, size - 2 * by, size - 2 * by)
+
+  if (extras.preview) {
+    ctx.fillStyle = extras.preview.colour
+    inset(extras.preview.index, Math.max(1, Math.floor(cellSize / 5)))
+  }
+
+  if (extras.highlight?.length) {
+    ctx.fillStyle = background
+    for (const i of extras.highlight) inset(i, Math.floor(size / 3))
   }
 }
 

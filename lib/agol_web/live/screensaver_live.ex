@@ -56,6 +56,7 @@ defmodule AgolWeb.ScreensaverLive do
 
     case Agol.Modes.available(next.mode) do
       %{id: "screensaver"} -> {:noreply, socket |> assign(next: next) |> start_game()}
+      %{id: "five_in_a_row"} -> {:noreply, push_navigate(socket, to: ~p"/five")}
       nil -> {:noreply, assign(socket, next: next)}
     end
   end

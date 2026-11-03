@@ -13,6 +13,8 @@ defmodule Agol.Application do
       {DNSCluster, query: Application.get_env(:agol, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: Agol.PubSub},
       {DynamicSupervisor, name: Agol.Screensaver.Supervisor, strategy: :one_for_one},
+      {Registry, keys: :unique, name: Agol.FiveInARow.Registry},
+      {DynamicSupervisor, name: Agol.FiveInARow.Supervisor, strategy: :one_for_one},
       # Start to serve requests, typically the last entry
       AgolWeb.Endpoint
     ]

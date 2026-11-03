@@ -152,8 +152,8 @@ defmodule AgolWeb.ScreensaverLiveTest do
 
     assert has_element?(view, "#mode-screensaver", "Watch a pattern evolve on its own.")
     assert has_element?(view, ~s(#mode-screensaver input[type=radio][checked]))
-    assert has_element?(view, "#mode-five_in_a_row", "coming soon")
-    assert has_element?(view, ~s(#mode-five_in_a_row input[type=radio][disabled]))
+    assert has_element?(view, "#mode-five_in_a_row", "first with five in a row wins")
+    refute has_element?(view, ~s(#mode-five_in_a_row input[type=radio][disabled]))
   end
 
   test "the screensaver offers Random pick and every library pattern", %{conn: conn} do
@@ -195,12 +195,20 @@ defmodule AgolWeb.ScreensaverLiveTest do
     assert has_element?(view, ~s(#next-pattern input[value="Block"][checked]))
   end
 
+  test "choosing Five in a row goes to its lobby", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/")
+    stall(view)
+
+    assert {:error, {:live_redirect, %{to: "/five"}}} =
+             view |> form("#next-mode-form", %{mode: "five_in_a_row"}) |> render_submit()
+  end
+
   test "an unavailable mode can't be started", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/")
     first = game(view)
     stall(view)
 
-    render_submit(view, "start_next", %{"mode" => "five_in_a_row"})
+    render_submit(view, "start_next", %{"mode" => "no_such_mode"})
     assert game(view) == first
     assert render(view) =~ "The board stalled"
   end

@@ -41,3 +41,6 @@ config :phoenix,
 
 # Advance screensaver games by hand in tests (Agol.Screensaver.Game.tick/1)
 config :agol, :screensaver_game, interval: :manual
+
+# Five in a row: short idle timeout so tests can see games end
+config :agol, :five_in_a_row, idle_timeout: 50

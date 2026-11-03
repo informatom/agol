@@ -15,7 +15,7 @@ defmodule Agol.Modes do
       id: "five_in_a_row",
       name: "Five in a row",
       description: "Two players take turns growing cells; first with five in a row wins.",
-      available: false
+      available: true
     }
   ]
 

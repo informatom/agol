@@ -37,17 +37,52 @@ Status: partly decided
 
 ### #022 – Multiplayer board size
 Both players' windows can differ. Before the game starts, the board is fixed to what fits both: the smaller width and the smaller height (in 20 px cells).
-- Is the size fixed when player 2 joins, or can players resize until both press "ready"?
-- What does the player with the bigger window see around the board (centred, empty margin)?
-- What if a player resizes the window during the game: scale the canvas down, or show scrollbars?
-Status: open
+- Implemented for now: the size is fixed when player 2 joins; the bigger window shows the board centred with a margin; a window that gets too small scales the board down (clicks still hit the right cell).
+- Open: a "ready" step so players can resize before the size is fixed?
+Status: partly decided
 
 ### #021 – Starting and joining a game (anonymous)
 - Decided: **shareable link + lobby.** Player 1 creates a game and gets a link; open games are also listed in a lobby.
-- How is an anonymous player recognised again after a page reload (session cookie)?
-- What happens when a player leaves or disconnects mid-game?
+- Implemented: a player is recognised by a per-tab id in `sessionStorage`. A reload keeps the seat; a new tab is a new player (so two tabs can play each other). Note: "duplicate tab" copies `sessionStorage`, so a duplicated tab is the same player.
+- Implemented: a game ends when nobody has had it open for 60 s (config `:five_in_a_row, :idle_timeout`). Before that, a player can come back (reload or reopen the link in the same tab).
+- Open: telling the other player when someone has left, giving up: see #024.
 Status: partly decided
 
+
+### #024 – Rematch and leaving a game
+- A "Rematch" button after a game: same players, colours kept, the other player starts?
+- Tell the other player when someone has left (closed the tab) – and let a player give up?
+- Should the lobby remember your nickname and colour (e.g. in `localStorage`)?
+Status: open
+
+### #025 – Balance: who has the advantage?
+Player 1's first cell is placed automatically in the middle, then player 2 moves. In classic five in a row the first player has a strong advantage. With the "touch on a side" rule it is unclear who is favoured.
+- Watch real games, then decide: swap who starts in a rematch, or extra rules (e.g. player 1's second cell must not touch their first)?
+Status: open
+
+### #026 – Touch screens and keyboard
+- On touch screens there is no hover, so no move preview: tap once to preview, tap again to place?
+- Keyboard play (arrow keys + Enter) for accessibility?
+- Small phones: 20 px cells may be too small to hit; zoom, or a smaller board?
+Status: open
+
+### #027 – Saving games and results
+Games live only in memory (one process each) and are gone when they end or the server restarts.
+- Store finished games (players, colours, moves, result) with Ash, e.g. for a history or a leaderboard? Needs accounts (#011) to be really useful.
+- Survive a server restart during a game?
+Status: open
+
+### #028 – Browser tests
+LiveView tests missed two bugs that only showed in a real browser (window size as text, canvas pixel size). During development, checks ran via headless Chrome and the DevTools protocol (a small Node script, no installs).
+- Keep such a script in the repo as a smoke test (screensaver loads and draws; two tabs play five in a row)?
+- Or adopt Wallaby (Elixir) or Playwright (needs a global install)?
+Status: open
+
+### #029 – Spectators
+Anyone with the link can watch a running game.
+- Show how many people are watching?
+- List running games in the lobby so others can watch?
+Status: open
 
 ## Operations
 

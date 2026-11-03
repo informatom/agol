@@ -25,12 +25,14 @@ import {LiveSocket} from "phoenix_live_view"
 import {hooks as colocatedHooks} from "phoenix-colocated/agol"
 import topbar from "../vendor/topbar"
 import {BoardHook, viewport} from "./hooks/board"
+import {FiveHook} from "./hooks/five"
+import {tabPlayerId} from "./player"
 
 const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
 const liveSocket = new LiveSocket("/live", Socket, {
   longPollFallbackMs: 2500,
-  params: {_csrf_token: csrfToken, viewport: viewport()},
-  hooks: {...colocatedHooks, Board: BoardHook},
+  params: {_csrf_token: csrfToken, viewport: viewport(), player: tabPlayerId()},
+  hooks: {...colocatedHooks, Board: BoardHook, Five: FiveHook},
 })
 
 // Show progress bar on live navigation and form submits
@@ -40,6 +42,9 @@ window.addEventListener("phx:page-loading-stop", _info => topbar.hide())
 
 // connect if there are any LiveViews on the page
 liveSocket.connect()
+
+// Copy a value to the clipboard: <button phx-click={JS.dispatch("agol:copy", to: "#input")}>
+window.addEventListener("agol:copy", (e) => navigator.clipboard?.writeText(e.target.value ?? e.target.textContent))
 
 // PWA: register the service worker (assets/js/sw.ts, network first).
 if ("serviceWorker" in navigator) {

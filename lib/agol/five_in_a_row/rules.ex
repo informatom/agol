@@ -71,6 +71,12 @@ defmodule Agol.FiveInARow.Rules do
         do: neighbour
   end
 
+  @doc "The board as one byte per cell, row by row (0 = empty, 1/2 = player), for the canvas."
+  @spec to_binary(t()) :: binary()
+  def to_binary(%__MODULE__{width: w, height: h, cells: cells}) do
+    for y <- 0..(h - 1), x <- 0..(w - 1), into: <<>>, do: <<Map.get(cells, {x, y}, 0)>>
+  end
+
   @doc "The player owning `coord`, or nil."
   @spec at(t(), coord()) :: player() | nil
   def at(game, coord), do: Map.get(game.cells, coord)

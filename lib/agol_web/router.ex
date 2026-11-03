@@ -18,6 +18,8 @@ defmodule AgolWeb.Router do
     pipe_through :browser
 
     live "/", ScreensaverLive
+    live "/five", FiveLobbyLive
+    live "/five/:id", FiveGameLive
   end
 
   # Other scopes may use custom stacks.

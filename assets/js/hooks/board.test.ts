@@ -91,3 +91,19 @@ describe("resize", () => {
     expect(opts.width).toBe(3)
   })
 })
+
+describe("drawBoard extras", () => {
+  it("draws a move preview as a smaller square", () => {
+    const {ctx, calls} = fakeCtx()
+    drawBoard(ctx, new Uint8Array(6), null, opts, {preview: {index: 4, colour: "red"}})
+    // cell 4 = x 1, y 1; inset by 2 px (cell size 10 / 5)
+    expect(calls[1]).toEqual({fill: "red", rect: [12, 12, 5, 5]})
+  })
+
+  it("marks highlighted cells with a background square inside", () => {
+    const {ctx, calls} = fakeCtx()
+    drawBoard(ctx, new Uint8Array([1, 0, 0, 0, 0, 0]), null, opts, {highlight: [0]})
+    expect(calls.at(-1)).toEqual({fill: "black", rect: [3, 3, 3, 3]})
+  })
+})
+

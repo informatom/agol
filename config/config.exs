@@ -71,6 +71,10 @@ config :agol, :board,
   max_width: 400,
   max_height: 250
 
+# Five in a row (backlog #020-#022): a game ends when nobody has watched it
+# for this long (ms), e.g. both players closed their tabs.
+config :agol, :five_in_a_row, idle_timeout: 60_000
+
 # Screensaver tuning values (backlog #017)
 config :agol, :screensaver,
   rule: "B3/S23",

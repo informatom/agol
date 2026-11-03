@@ -106,6 +106,17 @@
 /* ---- agol look: board colours (read by assets/js/hooks/board.ts) and fonts ---- */
 
 [data-theme=matrix] {
+  /* Five in a row player colours (Agol.FiveInARow.Colours), neon */
+  --colour-red: #ff3355;
+  --colour-orange: #ff8a1f;
+  --colour-yellow: #ffe600;
+  --colour-lime: #b6ff00;
+  --colour-green: #00ff41;
+  --colour-teal: #00ffc3;
+  --colour-cyan: #00e5ff;
+  --colour-blue: #3d7bff;
+  --colour-violet: #b46bff;
+  --colour-magenta: #ff3dd8;
   --board-background: #000000;
   --board-colour-1: #00ff41;
   --board-colour-2: #00e5ff;
@@ -114,6 +125,17 @@
 }
 
 [data-theme=paper] {
+  /* Five in a row player colours (Agol.FiveInARow.Colours), ink */
+  --colour-red: #b3261e;
+  --colour-orange: #c2570c;
+  --colour-yellow: #9a7b00;
+  --colour-lime: #5f7f00;
+  --colour-green: #2e7d32;
+  --colour-teal: #00796b;
+  --colour-cyan: #00838f;
+  --colour-blue: #1f4fa3;
+  --colour-violet: #6a3fb5;
+  --colour-magenta: #a0287a;
   --board-background: #f4f1ea;
   --board-colour-1: #2b2823;
   --board-colour-2: #8a3b2e;
@@ -190,3 +212,14 @@ body {
   border-bottom: 1px solid var(--color-base-300);
   padding-bottom: 0.5rem;
 }
+
+/* Colour swatch for player colour pickers: <span class="agol-swatch" style="--swatch: var(--colour-red)"> */
+.agol-swatch {
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  border-radius: var(--radius-field);
+  background: var(--swatch);
+}
+
+[data-theme=matrix] .agol-swatch { box-shadow: 0 0 6px var(--swatch); }
