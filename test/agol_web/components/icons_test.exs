@@ -1,11 +1,14 @@
 defmodule AgolWeb.IconsTest do
   use ExUnit.Case, async: true
 
-  # Every "tabler-..." icon used in the code must exist in deps/tabler_icons,
-  # otherwise the Tailwind plugin silently renders nothing.
+  # Every "tabler-..." icon used in the code must be vendored in
+  # assets/vendor/tabler-icons, otherwise the Tailwind plugin silently renders
+  # nothing. Add a missing one with `mix agol.icon NAME`.
   test "all Tabler icon names used in lib/ exist" do
+    # (the Mix tasks' help texts only show example names)
     used =
       for path <- Path.wildcard("lib/**/*.{ex,heex}"),
+          not String.starts_with?(path, "lib/mix/"),
           [_, name] <- Regex.scan(~r/"tabler-([a-z0-9-]+)"/, File.read!(path)),
           uniq: true,
           do: name
@@ -19,10 +22,10 @@ defmodule AgolWeb.IconsTest do
             do: {String.replace_suffix(name, "-filled", ""), "filled"},
             else: {name, "outline"}
 
-        File.exists?(Path.join(["deps/tabler_icons/icons", dir, base <> ".svg"]))
+        File.exists?(Path.join(["assets/vendor/tabler-icons", dir, base <> ".svg"]))
       end)
 
-    assert missing == []
+    assert missing == [], "not vendored: #{Enum.join(missing, ", ")} – run mix agol.icon NAME"
   end
 
   test "no Heroicons are left" do
