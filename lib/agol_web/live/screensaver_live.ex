@@ -3,7 +3,9 @@ defmodule AgolWeb.ScreensaverLive do
   The screensaver (backlog #002): picks a pattern from the library, lets it
   run, and asks for the next mode once the board stalls (#014). The viewer can
   also open the same dialog at any time with the button next to the theme
-  switcher; the board keeps running meanwhile.
+  switcher; the board keeps running meanwhile. Every visit starts with that
+  dialog open over a board of random cells, so new users see what agol offers
+  (#034).
 
   The board fills the viewer's window (#001). The browser sends its size when
   it connects and again after a resize; a new size applies to the next game.
@@ -39,7 +41,8 @@ defmodule AgolWeb.ScreensaverLive do
         do:
           socket
           |> assign(patterns: load_patterns())
-          |> start_game(),
+          |> start_game(first_pattern())
+          |> assign(menu: true),
         else: socket
 
     {:ok, socket}
@@ -92,12 +95,15 @@ defmodule AgolWeb.ScreensaverLive do
   def handle_info({:stalled, stall}, socket),
     do: {:noreply, assign(socket, stalled: stall, patterns: load_patterns())}
 
-  defp start_game(socket) do
+  # The first game of a visit: config `:screensaver, :first_pattern` (#034).
+  defp first_pattern, do: Application.fetch_env!(:agol, :screensaver)[:first_pattern] || ""
+
+  defp start_game(socket, pattern_name \\ nil) do
     if socket.assigns.topic, do: Phoenix.PubSub.unsubscribe(Agol.PubSub, socket.assigns.topic)
     if socket.assigns.game, do: Game.stop(socket.assigns.game)
 
     id = System.unique_integer([:positive])
-    pattern = pick_pattern(socket.assigns.patterns, socket.assigns.next.pattern)
+    pattern = pick_pattern(socket.assigns.patterns, pattern_name || socket.assigns.next.pattern)
     board = board_assign(socket.assigns.viewport)
     :ok = Phoenix.PubSub.subscribe(Agol.PubSub, Game.topic(id))
 
@@ -203,7 +209,7 @@ defmodule AgolWeb.ScreensaverLive do
                 )}.
               </p>
             <% else %>
-              <h2 class="agol-glow text-lg font-semibold">Pick something new</h2>
+              <h2 class="agol-glow text-lg font-semibold">Pick Another Game of Life</h2>
               <p class="agol-prompt">
                 {@pattern} is running, generation {@generation}.
               </p>

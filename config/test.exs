@@ -42,6 +42,9 @@ config :phoenix,
 # Advance screensaver games by hand in tests (Agol.Screensaver.Game.tick/1)
 config :agol, :screensaver_game, interval: :manual
 
+# Tests seed their own one-pattern library and expect it to run first.
+config :agol, :screensaver, first_pattern: ""
+
 # Five in a row: short idle timeout so tests can see games end
 # Tests that need short turn or leave timeouts set them with Application.put_env.
 config :agol, :five_in_a_row, idle_timeout: 50, turn_timeout: 100_000, leave_timeout: 100_000

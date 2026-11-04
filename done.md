@@ -177,6 +177,12 @@ A resized window only applies to the next game (#001); the running board keeps i
 - **Keep it as it is.** No restart on resize.
 Status: decided
 
+### #034 – First screen
+- **Every visit to `/` starts with the dialog open** over the running screensaver, so new users see the modes right away. "Keep watching" closes it.
+- The first board of every visit is **random cells** (config `:screensaver, :first_pattern`). Later games follow the dialog's choice (default: random pick from the library).
+- The dialog is called **"Pick Another Game of Life"** (after the app's name; was "Pick something new").
+Status: decided
+
 ## Architecture
 
 ### #006 – Who runs the simulation
@@ -240,6 +246,11 @@ Alpine.js, Svelte, or something else?
 Status: decided
 
 ## Housekeeping
+
+### #030 – Leftovers from the generators
+- **README** rewritten in full: what agol is, the game modes, setup (asdf tools), running, tests (`mix precommit`, `mix test.browser`), an architecture overview and the backlog workflow.
+- **Rustler:** 0.39 isn't on hex yet (newest: 0.38.0), so the Rust crate is pinned to 0.38.0 to match the Elixir package. Bump both together once 0.39 is out.
+Status: decided
 
 ### #031 – Service worker on a shared localhost port
 The PWA's service worker is registered for `http://localhost:4000`. Other Phoenix projects on the same laptop usually also run on port 4000, so agol's worker would answer for them too: network first (mostly harmless), but when such a server is down, the browser shows agol's offline page.

@@ -43,15 +43,22 @@ export async function run({base, out}) {
       )
       assert(state.drawn > 0, `${theme}: no cells drawn`)
 
-      // The menu button opens the dialog. (If the random pattern stalled already,
-      // the same dialog is open with the stall header – fine as well.)
-      await page.evaluate(`document.getElementById("open-menu").click()`)
+      // Every visit starts with the dialog open. (If the random pattern stalled
+      // already, the same dialog shows the stall header – fine as well.)
       await waitFor(
-        () => page.evaluate(`/pick something new|the board stalled/i.test(document.querySelector("#next-mode h2")?.innerText ?? "")`),
-        `${theme}: pattern dialog did not open`,
+        () => page.evaluate(`/pick another game of life|the board stalled/i.test(document.querySelector("#next-mode h2")?.innerText ?? "")`),
+        `${theme}: dialog not open on arrival`,
       )
       assert(await page.evaluate(`!!document.getElementById("next-pattern")`), `${theme}: no pattern choice in the dialog`)
       await page.screenshot(join(out, `screensaver-${theme}.png`))
+
+      // Keep watching closes it, the menu button opens it again (unless it stalled).
+      if (await page.evaluate(`!!document.getElementById("close-menu")`)) {
+        await page.evaluate(`document.getElementById("close-menu").click()`)
+        await waitFor(() => page.evaluate(`!document.getElementById("next-mode")`), `${theme}: dialog closes`)
+        await page.evaluate(`document.getElementById("open-menu").click()`)
+        await waitFor(() => page.evaluate(`!!document.getElementById("next-mode")`), `${theme}: menu button reopens it`)
+      }
 
       assert(page.errors.length === 0, `${theme}: page errors: ${page.errors.join(" | ")}`)
     } finally {

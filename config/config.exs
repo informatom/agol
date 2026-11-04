@@ -83,6 +83,9 @@ config :agol, :five_in_a_row,
 
 # Screensaver tuning values (backlog #017)
 config :agol, :screensaver,
+  # The first game of every visit (#034): a pattern name ("Random" = random
+  # cells, Agol.Patterns.Seeder.random_name/0); "" = random pick from the library.
+  first_pattern: "Random",
   rule: "B3/S23",
   generations_per_second: 5,
   random_density: 0.25,

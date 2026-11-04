@@ -214,13 +214,22 @@ defmodule AgolWeb.ScreensaverLiveTest do
   end
 
   describe "the pattern menu (not stalled)" do
+    test "every visit starts with the dialog open over the running board", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/")
+      assert has_element?(view, "#next-mode h2", "Pick Another Game of Life")
+      assert has_element?(view, "#close-menu")
+
+      assert :ok = Game.tick(game(view))
+      assert_push_event(view, "board", %{generation: 1})
+    end
+
     test "opens the dialog with its own header while the board keeps running", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/")
       Game.tick(game(view))
 
       view |> element("#open-menu") |> render_click()
 
-      assert has_element?(view, "#next-mode h2", "Pick something new")
+      assert has_element?(view, "#next-mode h2", "Pick Another Game of Life")
       assert render(view) =~ "Diehard is running, generation 1."
       refute render(view) =~ "The board stalled"
       refute has_element?(view, "#continue-anyway")
