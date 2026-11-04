@@ -301,6 +301,30 @@ defmodule Agol.FiveInARow.ServerTest do
     refute joined in ids
   end
 
+  test "list_running shows games getting ready or playing, not open or finished ones" do
+    open = create!()
+    ready = create!()
+    {:ok, _} = Server.join(ready, @bob, @big)
+    {playing, _} = start!()
+    {finished, _} = start!()
+    {:ok, _} = Server.give_up(finished, @bob.id)
+
+    ids = Enum.map(Server.list_running(), & &1.id)
+    assert ready in ids
+    assert playing in ids
+    refute open in ids
+    refute finished in ids
+  end
+
+  test "the lobby is told when a game starts or a rematch begins" do
+    {id, _} = start!()
+    {:ok, _} = Server.give_up(id, @bob.id)
+    Phoenix.PubSub.subscribe(Agol.PubSub, Server.lobby_topic())
+    {:ok, _} = Server.rematch(id, @alice.id)
+    {:ok, _} = Server.rematch(id, @bob.id)
+    assert_receive :lobby_changed
+  end
+
   test "the lobby is told about new and started games" do
     Phoenix.PubSub.subscribe(Agol.PubSub, Server.lobby_topic())
     id = create!()

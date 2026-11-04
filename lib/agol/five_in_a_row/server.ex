@@ -16,7 +16,8 @@ defmodule Agol.FiveInARow.Server do
 
   Players are identified by a per-tab id (see `assets/js/player.ts`), so a
   reload keeps your seat. Every change is broadcast as `{:five, game}` on
-  `topic(id)`; creating, joining and finishing also notify `lobby_topic/0`.
+  `topic(id)`; creating, joining, starting and finishing also notify
+  `lobby_topic/0`.
 
   Viewers call `watch/2` with their player id. The game stops when nobody has
   watched it for `:idle_timeout` ms. All timeouts: config `:five_in_a_row`.
@@ -94,12 +95,17 @@ defmodule Agol.FiveInARow.Server do
   def watch(id, player_id \\ nil), do: call(id, {:watch, self(), player_id})
 
   @doc "Open games (waiting for player 2), newest first."
-  def list_open do
+  def list_open, do: list([:waiting])
+
+  @doc "Running games (getting ready or playing), newest first; for spectators (#029)."
+  def list_running, do: list([:ready, :playing])
+
+  defp list(statuses) do
     @registry
     |> Registry.select([{{:_, :"$1", :_}, [], [:"$1"]}])
     |> Enum.flat_map(fn pid ->
       case safe_call(pid, :get) do
-        {:ok, %{status: :waiting} = game} -> [game]
+        {:ok, %{status: status} = game} -> if status in statuses, do: [game], else: []
         _ -> []
       end
     end)
@@ -310,6 +316,7 @@ defmodule Agol.FiveInARow.Server do
     }
     |> schedule_turn()
     |> update_away()
+    |> tap(fn _ -> broadcast_lobby() end)
   end
 
   defp forfeit(state, seat, reason) do

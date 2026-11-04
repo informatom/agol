@@ -83,6 +83,14 @@ export async function run({base, out}) {
       // The Countdown hook ticks without a server render.
       const before = await bob.evaluate(text("#turn-timer"))
       await waitFor(async () => (await bob.evaluate(text("#turn-timer"))) !== before, `turn timer ticks from ${before}`, 3_000)
+
+      // A spectator finds the game in the lobby and shows up as a person icon.
+      const carol = await browser.tab()
+      await carol.go(`${base}/five`)
+      await waitFor(() => carol.evaluate(`!!document.querySelector("#running-games a[href$='${new URL(gameUrl).pathname}']")`), "running game listed in the lobby")
+      await carol.evaluate(`document.querySelector("#running-games a[href$='${new URL(gameUrl).pathname}']").click()`)
+      await waitFor(() => carol.evaluate(`!!document.getElementById("five-board")`), "Carol watches the board")
+      await waitFor(() => alice.evaluate(`!!document.querySelector("#watchers .tabler-user")`), "Alice sees one watcher")
       await bob.screenshot(join(out, `five-playing-${theme}.png`))
       await waitFor(() => alice.evaluate(`${text("#turn")}.includes("bob's turn")`), "Alice sees Bob's turn")
 
@@ -125,7 +133,15 @@ export async function run({base, out}) {
       await bob.evaluate(tap(0, 1))
       await waitFor(() => alice.evaluate(`${text("#turn")}.includes("your turn")`), "Bob placed with two taps")
 
-      const errors = [...alice.errors, ...bob.errors]
+      // The lobby remembers the nickname (localStorage, shared by all tabs of the
+      // browser): Bob joined last, so his name is filled in.
+      await alice.go(`${base}/five`)
+      await waitFor(
+        () => alice.evaluate(`document.querySelector("#create-form input[name=name]")?.value === "Bob"`),
+        "lobby remembers the last nickname",
+      )
+
+      const errors = [...alice.errors, ...bob.errors, ...carol.errors]
       assert(errors.length === 0, `${theme}: page errors: ${errors.join(" | ")}`)
     } finally {
       browser.close()

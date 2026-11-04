@@ -18,8 +18,9 @@ defmodule AgolWeb.FiveLiveTest do
   @small %{"width" => 1000, "height" => 610}
 
   # One browser tab: its own player id and window size.
-  defp tab(player, viewport \\ @big) do
-    put_connect_params(build_conn(), %{"player" => player, "viewport" => viewport})
+  defp tab(player, viewport \\ @big, extra \\ %{}) do
+    params = Map.merge(%{"player" => player, "viewport" => viewport}, extra)
+    put_connect_params(build_conn(), params)
   end
 
   defp create_game(name \\ "Alice", colour \\ "green") do
@@ -54,6 +55,33 @@ defmodule AgolWeb.FiveLiveTest do
 
       for colour <- Agol.FiveInARow.Colours.all(),
           do: assert(has_element?(view, "#colour-picker-#{colour}"))
+    end
+
+    test "the nickname remembered in this browser is filled in (#024)" do
+      {:ok, view, _} = live(tab("tab-alice", @big, %{"nickname" => "  Alice "}), ~p"/five")
+      assert has_element?(view, ~s(#create-form input[name="name"][value="Alice"]))
+
+      {:ok, view, _} = live(tab("tab-alice"), ~p"/five")
+      assert has_element?(view, ~s(#create-form input[name="name"][value=""]))
+    end
+
+    test "submitting tells the browser to remember the nickname" do
+      {:ok, view, _} = live(tab("tab-alice"), ~p"/five")
+      assert has_element?(view, ~s(#create-form[phx-submit*="agol:remember-name"]))
+    end
+
+    test "running games are listed for spectators until they finish (#029)" do
+      {:ok, lobby, _} = live(tab("tab-carol"), ~p"/five")
+      refute has_element?(lobby, "#running-games")
+
+      {id, _alice, bob} = start_game()
+      assert has_element?(lobby, "#running-#{id}", "Alice vs")
+      assert has_element?(lobby, "#running-#{id}", "Bob")
+      assert has_element?(lobby, ~s(#running-#{id} a[href="/five/#{id}"]), "Watch")
+
+      bob |> element("#give-up") |> render_click()
+      bob |> element("#confirm-give-up") |> render_click()
+      refute has_element?(lobby, "#running-#{id}")
     end
 
     test "creating needs a nickname" do
@@ -260,9 +288,42 @@ defmodule AgolWeb.FiveLiveTest do
       refute has_element?(alice, "#away-2")
     end
 
+    test "the join form starts with the remembered nickname" do
+      id = create_game()
+      {:ok, bob, _} = live(tab("tab-bob", @big, %{"nickname" => "Bob"}), ~p"/five/#{id}")
+      assert has_element?(bob, ~s(#join-form input[name="name"][value="Bob"]))
+      assert has_element?(bob, ~s(#join-form[phx-submit*="agol:remember-name"]))
+    end
+
+    test "spectators show up as person icons (#029)" do
+      {id, alice, _bob} = start_game()
+      refute has_element?(alice, "#watchers")
+
+      {:ok, _carol, _} = live(tab("tab-carol"), ~p"/five/#{id}")
+      {:ok, _dave, _} = live(tab("tab-dave"), ~p"/five/#{id}")
+      assert has_element?(alice, ~s(#watchers[title="2 people watching"]))
+      assert alice |> element("#watchers") |> render() |> count_icons() == 2
+    end
+
     test "an unknown game shows a way back to the lobby" do
       {:ok, view, _} = live(tab("tab-alice"), ~p"/five/nope")
       assert has_element?(view, "#not-found", "Game not found")
     end
   end
+
+  describe "watcher icons" do
+    test "up to 10 icons, then +n" do
+      html = render_component(&AgolWeb.FiveComponents.watchers/1, count: 1)
+      assert count_icons(html) == 1
+      assert html =~ "1 person watching"
+
+      html = render_component(&AgolWeb.FiveComponents.watchers/1, count: 14)
+      assert count_icons(html) == 10
+      assert html =~ "+4"
+
+      assert render_component(&AgolWeb.FiveComponents.watchers/1, count: 0) |> String.trim() == ""
+    end
+  end
+
+  defp count_icons(html), do: length(Regex.scan(~r/tabler-user /, html))
 end

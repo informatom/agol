@@ -1,7 +1,8 @@
 defmodule AgolWeb.FiveLobbyLive do
   @moduledoc """
-  Five in a row lobby (backlog #021): create a game (nickname + colour) or
-  join one of the open games. A created game also has a shareable link.
+  Five in a row lobby (backlog #021, #029): create a game (nickname + colour),
+  join one of the open games, or watch a running one. A created game also has
+  a shareable link.
   """
   use AgolWeb, :live_view
 
@@ -20,10 +21,12 @@ defmodule AgolWeb.FiveLobbyLive do
        page_title: "Five in a row",
        player_id: params["player"],
        viewport: params["viewport"],
-       name: "",
+       # The nickname from the last game in this browser (#024, assets/js/nickname.ts).
+       name: remembered_name(params),
        colour: "green",
        error: nil,
-       open_games: if(connected?(socket), do: Server.list_open(), else: [])
+       open_games: if(connected?(socket), do: Server.list_open(), else: []),
+       running_games: if(connected?(socket), do: Server.list_running(), else: [])
      )}
   end
 
@@ -44,7 +47,9 @@ defmodule AgolWeb.FiveLobbyLive do
 
   @impl true
   def handle_info(:lobby_changed, socket),
-    do: {:noreply, assign(socket, open_games: Server.list_open())}
+    do:
+      {:noreply,
+       assign(socket, open_games: Server.list_open(), running_games: Server.list_running())}
 
   defp error_text(:name_required), do: "Please enter a nickname."
   defp error_text(:colour_not_allowed), do: "Please pick a colour."
@@ -65,7 +70,12 @@ defmodule AgolWeb.FiveLobbyLive do
           </p>
         </div>
 
-        <form id="create-form" phx-change="change" phx-submit="create" class="space-y-4">
+        <form
+          id="create-form"
+          phx-change="change"
+          phx-submit={JS.dispatch("agol:remember-name") |> JS.push("create")}
+          class="space-y-4"
+        >
           <h2 class="font-semibold">New game</h2>
           <label class="block space-y-1">
             <span class="text-sm">Nickname</span>
@@ -101,6 +111,26 @@ defmodule AgolWeb.FiveLobbyLive do
             >
               <span><.swatch colour={game.players[1].colour} /> {game.players[1].name}</span>
               <.link navigate={~p"/five/#{game.id}"} class="btn btn-sm btn-outline">Join</.link>
+            </li>
+          </ul>
+        </section>
+
+        <section :if={@running_games != []} id="running-games" class="space-y-2">
+          <h2 class="font-semibold">Running games</h2>
+          <ul class="space-y-1">
+            <li
+              :for={game <- @running_games}
+              id={"running-#{game.id}"}
+              class="flex items-center justify-between gap-2 rounded-box border border-base-300 px-3 py-2"
+            >
+              <span>
+                <.swatch colour={game.players[1].colour} /> {game.players[1].name} vs
+                <.swatch colour={game.players[2].colour} /> {game.players[2].name}
+                <span :if={game.status == :ready} class="text-sm opacity-75">· getting ready</span>
+              </span>
+              <.link navigate={~p"/five/#{game.id}"} class="btn btn-sm btn-outline">
+                <.icon name="tabler-eye" class="size-4" /> Watch
+              </.link>
             </li>
           </ul>
         </section>

@@ -28,7 +28,13 @@ defmodule AgolWeb.FiveGameLive do
 
     if connected?(socket) do
       params = get_connect_params(socket)
-      socket = assign(socket, player_id: params["player"], viewport: params["viewport"])
+
+      socket =
+        assign(socket,
+          player_id: params["player"],
+          viewport: params["viewport"],
+          nickname: remembered_name(params)
+        )
 
       case Server.watch(id, params["player"]) do
         {:ok, game} ->
@@ -121,7 +127,7 @@ defmodule AgolWeb.FiveGameLive do
         _ -> "red"
       end
 
-    assign(socket, join_name: "", join_colour: colour)
+    assign(socket, join_name: socket.assigns.nickname, join_colour: colour)
   end
 
   defp push_board(%{assigns: %{game: %{rules: %Rules{} = rules} = game, seat: seat}} = socket) do
@@ -228,7 +234,7 @@ defmodule AgolWeb.FiveGameLive do
     <form
       id="join-form"
       phx-change="join_change"
-      phx-submit="join"
+      phx-submit={JS.dispatch("agol:remember-name") |> JS.push("join")}
       class="agol-panel bg-base-100 rounded-box p-6 space-y-4 w-full max-w-lg"
     >
       <h1 class="agol-glow text-lg font-semibold">Join the game</h1>
@@ -296,6 +302,7 @@ defmodule AgolWeb.FiveGameLive do
       <p :if={@seat && @seat in @game.ready} class="agol-prompt agol-cursor text-sm">
         Waiting for {@players[other_seat(@seat)].name}
       </p>
+      <.watchers count={@game.watchers} />
     </div>
     """
   end
@@ -329,6 +336,10 @@ defmodule AgolWeb.FiveGameLive do
             · <.countdown id="turn-timer" deadline={@game.turn_deadline} />
           </span>
         </span>
+      </div>
+
+      <div class="absolute bottom-3 right-3">
+        <.watchers count={@game.watchers} class="agol-panel bg-base-100 px-3 py-1 rounded-box" />
       </div>
 
       <button

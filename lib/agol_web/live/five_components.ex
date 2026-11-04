@@ -43,6 +43,47 @@ defmodule AgolWeb.FiveComponents do
     """
   end
 
+  @doc """
+  Spectators (#029): one person icon per watcher, up to 10, then "+n".
+  Nothing when nobody watches.
+  """
+  attr :count, :integer, required: true
+  attr :class, :any, default: nil
+
+  @max_icons 10
+
+  def watchers(assigns) do
+    assigns =
+      assign(assigns,
+        icons: min(assigns.count, @max_icons),
+        more: max(assigns.count - @max_icons, 0)
+      )
+
+    ~H"""
+    <div
+      :if={@count > 0}
+      id="watchers"
+      class={["flex items-center gap-0.5 text-sm", @class]}
+      title={watching_text(@count)}
+      aria-label={watching_text(@count)}
+    >
+      <.icon :for={_ <- 1..@icons//1} name="tabler-user" class="size-4" />
+      <span :if={@more > 0} id="watchers-more" class="ml-1 tabular-nums">+{@more}</span>
+    </div>
+    """
+  end
+
+  defp watching_text(1), do: "1 person watching"
+  defp watching_text(count), do: "#{count} people watching"
+
+  @doc "The nickname remembered in this browser (connect param `nickname`), cleaned up."
+  def remembered_name(params) do
+    case params do
+      %{"nickname" => name} when is_binary(name) -> name |> String.trim() |> String.slice(0, 20)
+      _ -> ""
+    end
+  end
+
   @doc "The top-right corner: back to the screensaver and the theme switcher."
   def corner(assigns) do
     ~H"""

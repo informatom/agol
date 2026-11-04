@@ -29,11 +29,13 @@ import {FiveHook} from "./hooks/five"
 import {CountdownHook} from "./hooks/countdown"
 import {ViewportHook} from "./hooks/viewport"
 import {tabPlayerId} from "./player"
+import {loadNickname, saveNickname} from "./nickname"
 
 const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
 const liveSocket = new LiveSocket("/live", Socket, {
   longPollFallbackMs: 2500,
-  params: {_csrf_token: csrfToken, viewport: viewport(), player: tabPlayerId()},
+  // A function, so every page that connects gets the current window size and nickname.
+  params: () => ({_csrf_token: csrfToken, viewport: viewport(), player: tabPlayerId(), nickname: loadNickname()}),
   hooks: {...colocatedHooks, Board: BoardHook, Five: FiveHook, Countdown: CountdownHook, Viewport: ViewportHook},
 })
 
@@ -47,6 +49,12 @@ liveSocket.connect()
 
 // Copy a value to the clipboard: <button phx-click={JS.dispatch("agol:copy", to: "#input")}>
 window.addEventListener("agol:copy", (e) => navigator.clipboard?.writeText(e.target.value ?? e.target.textContent))
+
+// Remember the Five in a row nickname: <form phx-submit={JS.dispatch("agol:remember-name") |> JS.push("create")}>
+window.addEventListener("agol:remember-name", (e) => {
+  const input = e.target.querySelector?.("input[name=name]")
+  if (input) saveNickname(input.value)
+})
 
 // PWA: register the service worker (assets/js/sw.ts, network first).
 if ("serviceWorker" in navigator) {

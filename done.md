@@ -118,7 +118,7 @@ Status: decided
 ### #029 – Spectators
 Anyone with the link can watch a running game.
 - **Watcher count as icons:** one person icon (Tabler `user`) per watcher, up to 10, then "+n" (e.g. 10 icons +4). Shown to players and spectators.
-- Running games are **not** listed in the lobby.
+- **Running games are listed in the lobby** (getting ready or playing), with a Watch link, so spectators can find them. (Changed after trying it; first decided: not listed.)
 Status: decided
 
 ### #033 – Time limit per turn
