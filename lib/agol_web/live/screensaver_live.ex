@@ -5,7 +5,7 @@ defmodule AgolWeb.ScreensaverLive do
   also open the same dialog at any time with the button next to the theme
   switcher; the board keeps running meanwhile. Every visit starts with that
   dialog open over a board of random cells, so new users see what agol offers
-  (#034).
+  (#034); Five in a row comes first and is preselected.
 
   The board fills the viewer's window (#001). The browser sends its size when
   it connects and again after a resize; a new size applies to the next game.
@@ -32,7 +32,7 @@ defmodule AgolWeb.ScreensaverLive do
         detection: true,
         modes: Agol.Modes.list(),
         patterns: [],
-        next: %{mode: "screensaver", pattern: ""}
+        next: %{mode: "five_in_a_row", pattern: ""}
       )
       |> assign(page_title: "Screensaver")
 

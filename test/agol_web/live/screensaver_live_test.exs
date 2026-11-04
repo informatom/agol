@@ -63,6 +63,7 @@ defmodule AgolWeb.ScreensaverLiveTest do
     assert_push_event(view, "board", %{generation: 1, width: 50, height: 30})
 
     Enum.each(2..130, fn _ -> Game.tick(game(view)) end)
+    choose_screensaver(view)
     view |> form("#next-mode-form") |> render_submit()
     assert_push_event(view, "board", %{generation: 0, width: 80, height: 45})
   end
@@ -99,6 +100,7 @@ defmodule AgolWeb.ScreensaverLiveTest do
     assert html =~ "The board stalled"
     assert html =~ "Diehard died out after 130 generations"
 
+    choose_screensaver(view)
     view |> form("#next-mode-form") |> render_submit()
 
     refute render(view) =~ "The board stalled"
@@ -139,6 +141,7 @@ defmodule AgolWeb.ScreensaverLiveTest do
     ref = Process.monitor(old)
     Enum.each(1..130, fn _ -> Game.tick(old) end)
 
+    choose_screensaver(view)
     view |> form("#next-mode-form") |> render_submit()
     assert_receive {:DOWN, ^ref, :process, ^old, :normal}
     refute has_element?(view, "#detection-off")
@@ -146,14 +149,25 @@ defmodule AgolWeb.ScreensaverLiveTest do
 
   defp stall(view), do: Enum.each(1..130, fn _ -> Game.tick(game(view)) end)
 
+  # Five in a row is preselected; the pattern choice shows once the screensaver is.
+  defp choose_screensaver(view),
+    do: view |> form("#next-mode-form", %{mode: "screensaver"}) |> render_change()
+
   test "the stall dialog lists the modes with descriptions", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/")
     stall(view)
 
-    assert has_element?(view, "#mode-screensaver", "Watch a pattern evolve on its own.")
-    assert has_element?(view, ~s(#mode-screensaver input[type=radio][checked]))
+    html = render(view)
+
+    assert :binary.match(html, ~s(id="mode-five_in_a_row")) <
+             :binary.match(html, ~s(id="mode-screensaver"))
+
     assert has_element?(view, "#mode-five_in_a_row", "first with five in a row wins")
+    assert has_element?(view, ~s(#mode-five_in_a_row input[type=radio][checked]))
     refute has_element?(view, ~s(#mode-five_in_a_row input[type=radio][disabled]))
+    assert has_element?(view, "#mode-screensaver", "Watch a pattern evolve on its own.")
+    refute has_element?(view, ~s(#mode-screensaver input[type=radio][checked]))
+    refute has_element?(view, "#next-pattern")
   end
 
   test "the screensaver offers Random pick and every library pattern", %{conn: conn} do
@@ -162,6 +176,7 @@ defmodule AgolWeb.ScreensaverLiveTest do
     Agol.Patterns.upsert_pattern!(%{name: "Random", kind: :random})
     stall(view)
 
+    choose_screensaver(view)
     assert has_element?(view, ~s(#next-pattern input[type=radio][value=""][checked]))
     assert has_element?(view, ~s(#next-pattern input[value="Diehard"]))
     assert has_element?(view, ~s(#next-pattern input[value="Random"]))
@@ -178,6 +193,7 @@ defmodule AgolWeb.ScreensaverLiveTest do
     Agol.Patterns.upsert_pattern!(%{name: "Block", kind: :rle, rle: "x = 2, y = 2\n2o$2o!"})
     stall(view)
 
+    choose_screensaver(view)
     view |> form("#next-mode-form", %{mode: "screensaver", pattern: "Block"}) |> render_submit()
 
     assert render(view) =~ "Block · generation 0 · 4 cells"
@@ -188,6 +204,7 @@ defmodule AgolWeb.ScreensaverLiveTest do
     Agol.Patterns.upsert_pattern!(%{name: "Block", kind: :rle, rle: "x = 2, y = 2\n2o$2o!"})
     stall(view)
 
+    choose_screensaver(view)
     view |> form("#next-mode-form", %{pattern: "Block"}) |> render_change()
     view |> form("#next-mode-form") |> render_submit()
     assert Game.tick(game(view)) == :stalled
@@ -233,6 +250,8 @@ defmodule AgolWeb.ScreensaverLiveTest do
       assert render(view) =~ "Diehard is running, generation 1."
       refute render(view) =~ "The board stalled"
       refute has_element?(view, "#continue-anyway")
+      refute has_element?(view, "#next-pattern")
+      choose_screensaver(view)
       assert has_element?(view, "#next-pattern")
 
       assert :ok = Game.tick(game(view))
@@ -262,6 +281,7 @@ defmodule AgolWeb.ScreensaverLiveTest do
       Agol.Patterns.upsert_pattern!(%{name: "Block", kind: :rle, rle: "x = 2, y = 2\n2o$2o!"})
 
       view |> element("#open-menu") |> render_click()
+      choose_screensaver(view)
       view |> form("#next-mode-form", %{mode: "screensaver", pattern: "Block"}) |> render_submit()
 
       refute has_element?(view, "#next-mode")

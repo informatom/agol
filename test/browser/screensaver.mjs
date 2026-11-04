@@ -49,7 +49,13 @@ export async function run({base, out}) {
         () => page.evaluate(`/pick another game of life|the board stalled/i.test(document.querySelector("#next-mode h2")?.innerText ?? "")`),
         `${theme}: dialog not open on arrival`,
       )
-      assert(await page.evaluate(`!!document.getElementById("next-pattern")`), `${theme}: no pattern choice in the dialog`)
+      // Five in a row comes first and is preselected; picking the screensaver shows the patterns.
+      assert(
+        await page.evaluate(`document.querySelector("#next-mode-form input[name=mode]:checked")?.value === "five_in_a_row"`),
+        `${theme}: Five in a row is not preselected`,
+      )
+      await page.evaluate(`document.querySelector("#mode-screensaver input[name=mode]").click()`)
+      await waitFor(() => page.evaluate(`!!document.getElementById("next-pattern")`), `${theme}: no pattern choice in the dialog`)
       await page.screenshot(join(out, `screensaver-${theme}.png`))
 
       // Keep watching closes it, the menu button opens it again (unless it stalled).

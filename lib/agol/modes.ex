@@ -6,15 +6,15 @@ defmodule Agol.Modes do
 
   @modes [
     %{
-      id: "screensaver",
-      name: "Screensaver",
-      description: "Watch a pattern evolve on its own.",
-      available: true
-    },
-    %{
       id: "five_in_a_row",
       name: "Five in a row",
       description: "Two players take turns growing cells; first with five in a row wins.",
+      available: true
+    },
+    %{
+      id: "screensaver",
+      name: "Screensaver",
+      description: "Watch a pattern evolve on its own.",
       available: true
     }
   ]

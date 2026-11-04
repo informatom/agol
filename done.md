@@ -181,6 +181,7 @@ Status: decided
 - **Every visit to `/` starts with the dialog open** over the running screensaver, so new users see the modes right away. "Keep watching" closes it.
 - The first board of every visit is **random cells** (config `:screensaver, :first_pattern`). Later games follow the dialog's choice (default: random pick from the library).
 - The dialog is called **"Pick Another Game of Life"** (after the app's name; was "Pick something new").
+- **Five in a row is listed first and preselected**; the screensaver (with its pattern choice) comes second.
 Status: decided
 
 ## Architecture
