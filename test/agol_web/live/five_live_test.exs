@@ -108,7 +108,8 @@ defmodule AgolWeb.FiveLiveTest do
         colours: ["", "green", "red"]
       })
 
-      assert_push_event(alice, "five", %{width: 50, height: 30, myTurn: nil})
+      # Alice's start cell (25, 15) is the last move: index 15 * 50 + 25.
+      assert_push_event(alice, "five", %{width: 50, height: 30, myTurn: nil, last: 775})
       assert has_element?(bob, "#turn", "your turn")
       assert has_element?(alice, "#turn", "Bob's turn")
 
@@ -196,6 +197,11 @@ defmodule AgolWeb.FiveLiveTest do
       {:ok, carol, _} = live(tab("tab-carol"), ~p"/five/#{id}")
       assert has_element?(carol, "#ready")
       refute has_element?(carol, "#ready-button")
+    end
+
+    test "the board can be focused for keyboard play (#026)" do
+      {_id, _alice, bob} = start_game()
+      assert has_element?(bob, ~s(#five-board[tabindex="0"][aria-label*="arrow keys"]))
     end
 
     test "the turn timer counts down from 100 s (#033)" do

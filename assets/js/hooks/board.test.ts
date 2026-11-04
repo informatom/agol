@@ -105,5 +105,16 @@ describe("drawBoard extras", () => {
     drawBoard(ctx, new Uint8Array([1, 0, 0, 0, 0, 0]), null, opts, {highlight: [0]})
     expect(calls.at(-1)).toEqual({fill: "black", rect: [3, 3, 3, 3]})
   })
-})
 
+  it("draws the keyboard cursor as a frame inside the cell", () => {
+    const {ctx, calls} = fakeCtx()
+    drawBoard(ctx, new Uint8Array(6), null, opts, {cursor: {index: 1, colour: "blue"}})
+    // cell 1 = x 10, y 0; size 9, bars 1 px
+    expect(calls.slice(1)).toEqual([
+      {fill: "blue", rect: [10, 0, 9, 1]},
+      {fill: "blue", rect: [10, 8, 9, 1]},
+      {fill: "blue", rect: [10, 0, 1, 9]},
+      {fill: "blue", rect: [18, 0, 1, 9]},
+    ])
+  })
+})

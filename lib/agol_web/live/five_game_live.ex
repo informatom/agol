@@ -140,11 +140,15 @@ defmodule AgolWeb.FiveGameLive do
       height: rules.height,
       colours: ["", game.players[1].colour, game.players[2].colour],
       highlight: highlight,
-      myTurn: my_turn
+      myTurn: my_turn,
+      last: last_move(rules)
     })
   end
 
   defp push_board(socket), do: socket
+
+  defp last_move(%Rules{moves: [{_player, {x, y}} | _], width: width}), do: y * width + x
+  defp last_move(_rules), do: nil
 
   defp error_text(:name_required), do: "Please enter a nickname."
   defp error_text(:colour_not_allowed), do: "Please pick one of the colours shown."
@@ -308,7 +312,9 @@ defmodule AgolWeb.FiveGameLive do
         data-width={@rules.width}
         data-height={@rules.height}
         data-cell-size={Application.fetch_env!(:agol, :board)[:cell_size]}
-        class="agol-board block max-w-full max-h-[calc(100vh-2rem)]"
+        tabindex="0"
+        aria-label="Board: arrow keys move the cursor, Enter places a cell"
+        class="agol-board block max-w-full max-h-[calc(100vh-2rem)] touch-manipulation focus-visible:outline-2 focus-visible:outline-primary"
       ></canvas>
 
       <div

@@ -19,15 +19,26 @@ const fill = (formId, nickname, colour) => `(() => {
   return true
 })()`
 
-// Hovers and clicks the middle of cell (x, y) relative to the board's centre cell.
-const click = (dx, dy) => `(() => {
+// Points at the middle of cell (dx, dy) relative to the board's centre cell:
+// a mouse hovers and clicks, a finger ("touch") taps once.
+const pointer = (dx, dy, pointerType) => `(() => {
   const c = document.getElementById("five-board")
   const r = c.getBoundingClientRect()
   const cols = c.width / Number(c.dataset.cellSize), rows = c.height / Number(c.dataset.cellSize)
   const x = Math.floor(cols / 2) + ${dx}, y = Math.floor(rows / 2) + ${dy}
-  const opts = {bubbles: true, clientX: r.left + (x + 0.5) * r.width / cols, clientY: r.top + (y + 0.5) * r.height / rows}
-  c.dispatchEvent(new MouseEvent("mousemove", opts))
-  c.dispatchEvent(new MouseEvent("click", opts))
+  const opts = {bubbles: true, pointerType: "${pointerType}", clientX: r.left + (x + 0.5) * r.width / cols, clientY: r.top + (y + 0.5) * r.height / rows}
+  if ("${pointerType}" === "mouse") c.dispatchEvent(new PointerEvent("pointermove", opts))
+  c.dispatchEvent(new PointerEvent("pointerup", opts))
+  return true
+})()`
+const click = (dx, dy) => pointer(dx, dy, "mouse")
+const tap = (dx, dy) => pointer(dx, dy, "touch")
+
+// Presses keys on the focused board.
+const keys = (...names) => `(() => {
+  const c = document.getElementById("five-board")
+  c.focus()
+  for (const key of ${JSON.stringify(names)}) c.dispatchEvent(new KeyboardEvent("keydown", {key, bubbles: true}))
   return true
 })()`
 
@@ -99,8 +110,20 @@ export async function run({base, out}) {
       await waitFor(() => bob.evaluate(`${text("#rematch-status")}.includes("alice wants a rematch")`), "Bob sees the rematch request")
       await bob.evaluate(`document.getElementById("rematch").click()`)
       await waitFor(() => alice.evaluate(`${text("#turn")}.includes("your turn")`), "rematch started, Alice's turn")
-      await alice.evaluate(click(0, 1))
-      await waitFor(() => bob.evaluate(`${text("#turn")}.includes("your turn")`), "Alice moved in the rematch")
+
+      // Keyboard: the cursor starts next to Bob's start cell (above it), Enter places.
+      await alice.evaluate(keys("ArrowUp"))
+      await alice.screenshot(join(out, `five-keyboard-${theme}.png`))
+      await alice.evaluate(keys("Enter"))
+      await waitFor(() => bob.evaluate(`${text("#turn")}.includes("your turn")`), "Alice moved with the keyboard")
+
+      // Touch: the first tap only previews, the second tap on the same cell places.
+      await bob.evaluate(tap(0, 1))
+      await sleep(300)
+      assert((await bob.evaluate(text("#turn"))).includes("your turn"), "one tap doesn't place")
+      await bob.screenshot(join(out, `five-touch-${theme}.png`))
+      await bob.evaluate(tap(0, 1))
+      await waitFor(() => alice.evaluate(`${text("#turn")}.includes("your turn")`), "Bob placed with two taps")
 
       const errors = [...alice.errors, ...bob.errors]
       assert(errors.length === 0, `${theme}: page errors: ${errors.join(" | ")}`)

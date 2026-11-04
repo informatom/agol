@@ -67,6 +67,8 @@ export interface DrawExtras {
   highlight?: number[]
   /** A move preview: a slightly smaller square in the given colour. */
   preview?: {index: number; colour: string} | null
+  /** The keyboard cursor: a thin frame around the cell (#026). */
+  cursor?: {index: number; colour: string} | null
 }
 
 export function drawBoard(
@@ -120,6 +122,18 @@ export function drawBoard(
   if (extras.highlight?.length) {
     ctx.fillStyle = background
     for (const i of extras.highlight) inset(i, Math.floor(size / 3))
+  }
+
+  if (extras.cursor) {
+    // Four bars just inside the cell, so it also shows on an occupied cell.
+    const x = (extras.cursor.index % width) * cellSize
+    const y = Math.floor(extras.cursor.index / width) * cellSize
+    const bar = Math.max(1, Math.floor(cellSize / 10))
+    ctx.fillStyle = extras.cursor.colour
+    ctx.fillRect(x, y, size, bar)
+    ctx.fillRect(x, y + size - bar, size, bar)
+    ctx.fillRect(x, y, bar, size)
+    ctx.fillRect(x + size - bar, y, bar, size)
   }
 }
 
