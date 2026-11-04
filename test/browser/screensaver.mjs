@@ -65,4 +65,38 @@ export async function run({base, out}) {
       browser.close()
     }
   }
+
+  await phone({base, out})
+}
+
+// Phone (Fairphone 6, ~412 x 915 CSS px): board, dialog and the top-right
+// controls all fit on the screen.
+async function phone({base, out}) {
+  const browser = await launch({width: 412, height: 915, scheme: "dark"})
+  try {
+    const page = await browser.tab()
+    await page.go(`${base}/`)
+    await waitFor(() => page.evaluate(`!!document.querySelector("#next-mode h2")`), "phone: dialog not open")
+
+    const offscreen = await page.evaluate(`(() => {
+      const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight
+      const ids = ["board", "status", "open-menu", "theme-toggle", "start-next"]
+      const els = ids.map((id) => [id, document.getElementById(id)])
+      els.push(["dialog", document.querySelector("#next-mode > div")])
+      return els
+        .map(([id, el]) => {
+          if (!el) return id + " missing"
+          const r = el.getBoundingClientRect()
+          return r.left < 0 || r.top < 0 || r.right > vw + 0.5 || r.bottom > vh + 0.5
+            ? id + " at " + [r.left, r.top, r.right, r.bottom].map(Math.round) + " in " + vw + "x" + vh
+            : null
+        })
+        .filter(Boolean)
+    })()`)
+    await page.screenshot(join(out, "screensaver-phone.png"))
+    assert(offscreen.length === 0, `phone: off screen: ${offscreen.join(" | ")}`)
+    assert(page.errors.length === 0, `phone: page errors: ${page.errors.join(" | ")}`)
+  } finally {
+    browser.close()
+  }
 }

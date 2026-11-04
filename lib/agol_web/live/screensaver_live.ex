@@ -153,7 +153,7 @@ defmodule AgolWeb.ScreensaverLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <div class="agol-screen h-screen overflow-hidden bg-base-100 text-base-content flex items-center justify-center">
+    <div class="agol-screen h-dvh overflow-hidden bg-base-100 text-base-content flex items-center justify-center">
       <div class="relative">
         <canvas
           id="board"
@@ -169,7 +169,7 @@ defmodule AgolWeb.ScreensaverLive do
 
         <div
           id="status"
-          class="agol-panel agol-glow absolute top-3 left-3 text-base bg-base-100 text-base-content px-4 py-2 rounded-box"
+          class="agol-panel agol-glow absolute top-3 left-3 max-w-[calc(100%-11rem)] text-base bg-base-100 text-base-content px-4 py-2 rounded-box"
         >
           <span :if={@pattern} class="agol-prompt">
             {@pattern} · generation {@generation} · {@live} cells
@@ -196,11 +196,11 @@ defmodule AgolWeb.ScreensaverLive do
         <div
           :if={@stalled || @menu}
           id="next-mode"
-          class="absolute inset-0 flex items-center justify-center bg-base-100/60"
+          class="fixed inset-0 z-10 flex items-center justify-center p-4 bg-base-100/60"
           phx-window-keydown={!@stalled && "close_menu"}
           phx-key="Escape"
         >
-          <div class="agol-panel bg-base-100 text-base-content rounded-box p-6 space-y-4 max-w-lg max-h-full overflow-y-auto">
+          <div class="agol-panel bg-base-100 text-base-content rounded-box p-4 sm:p-6 space-y-4 w-full max-w-lg max-h-full overflow-y-auto">
             <%= if @stalled do %>
               <h2 class="agol-glow text-lg font-semibold">The board stalled</h2>
               <p class="agol-prompt">

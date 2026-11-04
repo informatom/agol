@@ -9,8 +9,8 @@ defmodule Agol.Life.BoardSizeTest do
     cell_size: 20,
     width: 95,
     height: 45,
-    min_width: 40,
-    min_height: 20,
+    min_width: 10,
+    min_height: 10,
     max_width: 400,
     max_height: 250
   ]
@@ -33,8 +33,13 @@ defmodule Agol.Life.BoardSizeTest do
     assert BoardSize.fit(%{"width" => 1000.5, "height" => 610.9}, @config) == {50, 30}
   end
 
+  test "fits a phone without going wider than the screen" do
+    # Fairphone 6 in portrait, CSS pixels
+    assert BoardSize.fit(%{"width" => 412, "height" => 915}, @config) == {20, 45}
+  end
+
   test "clamps tiny and huge windows" do
-    assert BoardSize.fit(%{"width" => 100, "height" => 100}, @config) == {40, 20}
+    assert BoardSize.fit(%{"width" => 100, "height" => 100}, @config) == {10, 10}
     assert BoardSize.fit(%{"width" => 100_000, "height" => 100_000}, @config) == {400, 250}
   end
 

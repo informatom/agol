@@ -61,13 +61,14 @@ config :agol,
 
 # Board (backlog #001): 20 x 20 px cells. The screensaver fills the viewer's
 # window (Agol.Life.BoardSize), clamped to min/max. width x height is the
-# fallback when the window size is unknown.
+# fallback when the window size is unknown. The minimum is small enough for
+# phones (a Fairphone 6 is ~412 px wide = 20 cells).
 config :agol, :board,
   cell_size: 20,
   width: 95,
   height: 45,
-  min_width: 40,
-  min_height: 20,
+  min_width: 10,
+  min_height: 10,
   max_width: 400,
   max_height: 250
 
