@@ -47,6 +47,86 @@ Accounts or anonymous play?
 - Joining and recognising anonymous players: #021 in backlog.
 Status: decided
 
+## Five in a row
+
+### #020 – Five in a row: rules
+Ruleset (decided; replaces the earlier two-colour Life idea):
+1. Two players take turns, **one after the other**, placing **one cell** per turn. No Life algorithm runs in this mode.
+2. **Start:** player 1's first cell is placed in the **middle of the board** automatically; it counts as player 1's. Then player 2 moves.
+3. **Placing:** a new cell goes on an empty cell that touches an existing cell **on a side** (above, below, left or right; diagonal contact alone is not enough). Cells of **both colours** count, so players can block each other.
+4. **Winning:** the first player with **5 in a row** of their colour wins: horizontally, vertically or diagonally.
+5. **Edges:** the board does **not** wrap around. Rows of five must lie fully on the board.
+6. **Time:** no time limit per turn (for now).
+7. **Colours:** player 1 picks one of 10 colours; player 2 picks from a reduced set that contrasts with player 1's colour.
+
+Implemented (`lib/agol/five_in_a_row/`, with tests):
+- No legal move left = draw. Five **or more** in a row wins.
+- The 10 colours: each colour has an identity (e.g. "red") with one variant per theme: dark, ink-like for paper, neon for matrix. Each viewer sees their own theme's variant. "Contrasting" works on identities: the colours sit on a wheel, and player 2 can't pick player 1's colour or its two neighbours (7 left).
+
+  | # | Colour | Paper | Matrix |
+  |---|---|---|---|
+  | 1 | red | `#b3261e` | `#ff3355` |
+  | 2 | orange | `#c2570c` | `#ff8a1f` |
+  | 3 | yellow | `#9a7b00` | `#ffe600` |
+  | 4 | lime | `#5f7f00` | `#b6ff00` |
+  | 5 | green | `#2e7d32` | `#00ff41` |
+  | 6 | teal | `#00796b` | `#00ffc3` |
+  | 7 | cyan | `#00838f` | `#00e5ff` |
+  | 8 | blue | `#1f4fa3` | `#3d7bff` |
+  | 9 | violet | `#6a3fb5` | `#b46bff` |
+  | 10 | magenta | `#a0287a` | `#ff3dd8` |
+
+Decided after playing:
+- **Five or more** in a row wins (freestyle); no exactly-five rule.
+- The colour values stay as they are.
+- Time limit per turn: moved to #033.
+Status: decided
+
+### #021 – Starting and joining a game (anonymous)
+- Decided: **shareable link + lobby.** Player 1 creates a game and gets a link; open games are also listed in a lobby.
+- Implemented: a player is recognised by a per-tab id in `sessionStorage`. A reload keeps the seat; a new tab is a new player (so two tabs can play each other). Note: "duplicate tab" copies `sessionStorage`, so a duplicated tab is the same player.
+- Implemented: a game ends when nobody has had it open for 60 s (config `:five_in_a_row, :idle_timeout`). Before that, a player can come back (reload or reopen the link in the same tab).
+- Leaving and giving up: decided in #024.
+Status: decided
+
+### #022 – Multiplayer board size
+Both players' windows can differ. Before the game starts, the board is fixed to what fits both: the smaller width and the smaller height (in 20 px cells).
+- Implemented for now: the size is fixed when player 2 joins; the bigger window shows the board centred with a margin; a window that gets too small scales the board down (clicks still hit the right cell).
+- **Ready step:** after player 2 joins, both players see the board size that would be used (e.g. "64 × 38"), updating live as either window is resized. Each player presses Ready; the size is fixed when both have. Resizing after pressing Ready still updates the size until both are ready.
+- The scale-down for a window that gets too small stays.
+Status: decided
+
+### #024 – Rematch and leaving a game
+- **Rematch:** after a game, both players press "Rematch". Same players, colours and board size; the player who didn't start last time starts.
+- **Leaving:** when a player closes their tab, the other player sees "Opponent left" with a **100 s** countdown. The leaver can come back before it runs out; otherwise the remaining player wins.
+- **Give up:** a button during the game, with a themed "Really give up?" confirmation. The other player wins; rematch is offered as after any game.
+- **Lobby memory:** the nickname is remembered in `localStorage` (shared by all tabs of the browser). The colour is picked fresh every game.
+Status: decided
+
+### #025 – Balance: who has the advantage?
+Player 1's first cell is placed automatically in the middle, then player 2 moves. In classic five in a row the first player has a strong advantage. With the "touch on a side" rule it is unclear who is favoured.
+- **Alternating starts in a rematch (#024) is enough for now.** No extra opening rules.
+- Reopen if one side clearly wins more often (e.g. once results are saved, #027).
+Status: decided
+
+### #026 – Touch screens and keyboard
+- **Touch:** first tap shows the move preview, a second tap on the same cell places it; tapping another cell moves the preview.
+- **Keyboard:** arrow keys move the preview cursor, Enter or Space places. The cursor starts next to the last move.
+- **Small phones:** nothing for now; tap-preview-tap catches mis-taps. Revisit after trying it on a phone.
+Status: decided
+
+### #029 – Spectators
+Anyone with the link can watch a running game.
+- **Watcher count as icons:** one person icon (Tabler `user`) per watcher, up to 10, then "+n" (e.g. 10 icons +4). Shown to players and spectators.
+- Running games are **not** listed in the lobby.
+Status: decided
+
+### #033 – Time limit per turn
+- **100 s per turn**, with a countdown shown to both players (and spectators).
+- When it runs out, the player whose turn it is **loses the game**.
+- Replaces #020 rule 6 ("no time limit").
+Status: decided
+
 ## Screensaver mode
 
 ### #012 – Starting pattern
@@ -90,6 +170,11 @@ Status: decided (revisit after watching it run)
 ### #023 – Spaceships stall too early
 The flat-population rule stopped a lone Glider after 9 generations.
 - **The population window is now 200 generations** (40 s at 5/s) instead of 10. A lone glider flies for 199 generations before the dialog appears; busy boards are much less likely to be stopped too early.
+Status: decided
+
+### #032 – Restart on window resize?
+A resized window only applies to the next game (#001); the running board keeps its size.
+- **Keep it as it is.** No restart on resize.
 Status: decided
 
 ## Architecture
@@ -152,4 +237,11 @@ Alpine.js, Svelte, or something else?
 - **Board: a LiveView hook in TypeScript** that owns the canvas, draws each generation (`handleEvent`) and sends input (`pushEvent`). Colocated hooks (LiveView 1.1) where it fits.
 - TypeScript chosen for type safety and better testability. esbuild only strips types, so add a `tsc --noEmit` check. Unit tests with Vitest.
 - LiveSvelte stays an option if a complex client-side editor (e.g. a pattern editor) is needed later.
+Status: decided
+
+## Housekeeping
+
+### #031 – Service worker on a shared localhost port
+The PWA's service worker is registered for `http://localhost:4000`. Other Phoenix projects on the same laptop usually also run on port 4000, so agol's worker would answer for them too: network first (mostly harmless), but when such a server is down, the browser shows agol's offline page.
+- **Known and accepted. agol stays on port 4000** and the worker stays registered in dev.
 Status: decided
