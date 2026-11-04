@@ -31,4 +31,4 @@ A multiplayer Game of Life built with Phoenix, LiveView and Ash. The project is 
 
 ## Environment
 
-- Development runs only in dev mode on the developer's laptop. Deployment is deferred (#016).
+- Development runs in dev mode on the developer's laptop. A test deployment runs on the home server with Docker Compose behind Caddy (`agol.mittenin.at`): `Dockerfile`, `docker-compose.yml`, `.env.example`, `docker/entrypoint.sh`, `lib/agol/release.ex`; guide in [DOCKER.md](DOCKER.md) (#016).

@@ -44,3 +44,6 @@ npm-debug.log
 
 # Browser test screenshots (mix test.browser)
 /tmp/
+
+# Deployment settings and secrets (DOCKER.md)
+/.env

@@ -12,7 +12,9 @@ Status: `open` · `partly decided` · `decided` · `deferred`
 #### #016 – Deployment
 Where and how do we deploy (hosting, clustering, database)?
 - During the exploration phase we develop in dev mode on the laptop only. Performance measurements (#013) are done there too.
-Status: deferred
+- First step: a **test deployment on the home server** with Docker Compose (app + PostgreSQL 17) behind Caddy at `agol.mittenin.at`, see [DOCKER.md](DOCKER.md). Single node, games in memory.
+- Open: hosting for real use, clustering (games are one process each on one node), backups once something is stored (#027).
+Status: partly decided
 
 ## Phase 2
 

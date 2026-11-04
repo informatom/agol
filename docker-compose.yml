@@ -1,0 +1,47 @@
+# agol in Docker (DOCKER.md, backlog #016): the app and its PostgreSQL. Built
+# on the server from this checkout; settings and secrets come from .env (see
+# .env.example). A reverse proxy on the host does HTTPS and forwards to the
+# published port.
+x-logging: &logging
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  app:
+    build: .
+    logging: *logging
+    # a fixed name, so the previous version can be tagged for a rollback
+    image: agol:latest
+    restart: unless-stopped
+    ports:
+      # host:container – only for the reverse proxy on this host, so bound to
+      # localhost; change the host side if 4020 is taken
+      - "127.0.0.1:${APP_PORT:-4020}:4000"
+    environment:
+      DATABASE_URL: ecto://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set, see .env.example}@db/agol
+      SECRET_KEY_BASE: ${SECRET_KEY_BASE:?SECRET_KEY_BASE is not set, see .env.example}
+      PHX_HOST: ${PHX_HOST:?PHX_HOST is not set, see .env.example}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:17
+    logging: *logging
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: agol
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set, see .env.example}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d agol"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  db_data:

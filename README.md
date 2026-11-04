@@ -75,6 +75,12 @@ mix phx.server                 # or: iex -S mix phx.server
 Open [localhost:4000](http://localhost:4000) for the screensaver and
 [localhost:4000/five](http://localhost:4000/five) for Five in a row.
 
+## Deployment
+
+To run agol on a server with Docker Compose behind a reverse proxy (e.g. the
+home server at agol.mittenin.at), see [DOCKER.md](DOCKER.md): `.env` settings,
+the Caddy config, build, update and rollback.
+
 ## Tests
 
 ```sh
