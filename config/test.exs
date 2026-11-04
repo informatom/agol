@@ -43,4 +43,5 @@ config :phoenix,
 config :agol, :screensaver_game, interval: :manual
 
 # Five in a row: short idle timeout so tests can see games end
-config :agol, :five_in_a_row, idle_timeout: 50
+# Tests that need short turn or leave timeouts set them with Application.put_env.
+config :agol, :five_in_a_row, idle_timeout: 50, turn_timeout: 100_000, leave_timeout: 100_000

@@ -26,13 +26,15 @@ import {hooks as colocatedHooks} from "phoenix-colocated/agol"
 import topbar from "../vendor/topbar"
 import {BoardHook, viewport} from "./hooks/board"
 import {FiveHook} from "./hooks/five"
+import {CountdownHook} from "./hooks/countdown"
+import {ViewportHook} from "./hooks/viewport"
 import {tabPlayerId} from "./player"
 
 const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
 const liveSocket = new LiveSocket("/live", Socket, {
   longPollFallbackMs: 2500,
   params: {_csrf_token: csrfToken, viewport: viewport(), player: tabPlayerId()},
-  hooks: {...colocatedHooks, Board: BoardHook, Five: FiveHook},
+  hooks: {...colocatedHooks, Board: BoardHook, Five: FiveHook, Countdown: CountdownHook, Viewport: ViewportHook},
 })
 
 // Show progress bar on live navigation and form submits

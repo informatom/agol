@@ -19,7 +19,7 @@ A multiplayer Game of Life built with Phoenix, LiveView and Ash. The project is 
 - `lib/agol/patterns/` – Ash pattern library; `priv/patterns/*.rle` are imported by `priv/repo/seeds.exs`.
 - `lib/agol/screensaver/game.ex` – one GenServer per running screensaver.
 - `lib/agol_web/live/screensaver_live.ex` + `assets/js/hooks/board.ts` – page and canvas hook.
-- `lib/agol/five_in_a_row/` – Five in a row: `rules.ex` (pure rules), `colours.ex` (10 colours, contrast rule), `server.ex` (one GenServer per game, Registry + DynamicSupervisor). Pages: `lib/agol_web/live/five_*`; hook `assets/js/hooks/five.ts`; per-tab player id `assets/js/player.ts`.
+- `lib/agol/five_in_a_row/` – Five in a row: `rules.ex` (pure rules), `colours.ex` (10 colours, contrast rule), `server.ex` (one GenServer per game, Registry + DynamicSupervisor). Pages: `lib/agol_web/live/five_*`; hooks `assets/js/hooks/five.ts`, `countdown.ts` (turn and leave timers), `viewport.ts` (window size during the ready step); per-tab player id `assets/js/player.ts`.
 - PWA: `priv/static/manifest.json`, `priv/static/icons/` (from `icon.svg`), `priv/static/offline.html`, and `assets/js/sw.ts` (built to `priv/static/sw.js` by the esbuild `sw` profile; network first, pages never cached).
 - Tuning values (board size, speed, density, stall detection) live in `config/config.exs`.
 

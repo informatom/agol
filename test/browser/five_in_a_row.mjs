@@ -1,5 +1,7 @@
-// Five in a row smoke test: two tabs (two players) create, join and play a game
-// by clicking on the canvas until player 1 wins. Runs in both themes.
+// Five in a row smoke test: two tabs (two players) create and join a game, get
+// ready (Bob shrinks his window and the shared board size follows), play by
+// clicking on the canvas until player 1 wins, then start a rematch. Checks that
+// the turn countdown ticks in the browser. Runs in both themes.
 
 import {join} from "node:path"
 import {assert, launch, sleep, waitFor} from "./lib/cdp.mjs"
@@ -50,7 +52,27 @@ export async function run({base, out}) {
       await bob.go(gameUrl)
       await waitFor(() => bob.evaluate(`${text("h1")}.includes("join the game")`), "join form shown")
       await bob.evaluate(fill("join-form", "Bob", "red"))
+      await waitFor(() => alice.evaluate(`${text("#ready h1")}.includes("get ready")`), "ready step shown")
+      const sizeBefore = await alice.evaluate(text("#board-size"))
+
+      // Bob's window gets smaller: the Viewport hook tells the server, Alice sees the new size.
+      await bob.send("Emulation.setDeviceMetricsOverride", {width: 1000, height: 600, deviceScaleFactor: 1, mobile: false})
+      await waitFor(
+        async () => (await alice.evaluate(text("#board-size"))) !== sizeBefore,
+        `board size follows Bob's window (was ${sizeBefore})`,
+      )
+      assert((await alice.evaluate(text("#board-size"))).includes("50 × 30"), "board size 50 x 30")
+
+      await alice.evaluate(`document.getElementById("ready-button").click()`)
+      await waitFor(() => bob.evaluate(`${text("#ready-1")}.includes("ready")`), "Bob sees Alice is ready")
+      await bob.screenshot(join(out, `five-ready-${theme}.png`))
+      await bob.evaluate(`document.getElementById("ready-button").click()`)
       await waitFor(() => bob.evaluate(`${text("#turn")}.includes("your turn")`), "game started, Bob's turn")
+
+      // The Countdown hook ticks without a server render.
+      const before = await bob.evaluate(text("#turn-timer"))
+      await waitFor(async () => (await bob.evaluate(text("#turn-timer"))) !== before, `turn timer ticks from ${before}`, 3_000)
+      await bob.screenshot(join(out, `five-playing-${theme}.png`))
       await waitFor(() => alice.evaluate(`${text("#turn")}.includes("bob's turn")`), "Alice sees Bob's turn")
 
       // Bob builds below, Alice builds a row of five to the right of her start cell.
@@ -71,6 +93,14 @@ export async function run({base, out}) {
 
       await alice.screenshot(join(out, `five-alice-${theme}.png`))
       await bob.screenshot(join(out, `five-bob-${theme}.png`))
+
+      // Rematch: Bob started the board last time, so now Alice moves first.
+      await alice.evaluate(`document.getElementById("rematch").click()`)
+      await waitFor(() => bob.evaluate(`${text("#rematch-status")}.includes("alice wants a rematch")`), "Bob sees the rematch request")
+      await bob.evaluate(`document.getElementById("rematch").click()`)
+      await waitFor(() => alice.evaluate(`${text("#turn")}.includes("your turn")`), "rematch started, Alice's turn")
+      await alice.evaluate(click(0, 1))
+      await waitFor(() => bob.evaluate(`${text("#turn")}.includes("your turn")`), "Alice moved in the rematch")
 
       const errors = [...alice.errors, ...bob.errors]
       assert(errors.length === 0, `${theme}: page errors: ${errors.join(" | ")}`)

@@ -33,6 +33,17 @@ defmodule AgolWeb.FiveLiveTest do
 
   defp play(view, x, y), do: render_hook(view, "place", %{"x" => x, "y" => y})
 
+  # Alice created the game, Bob joins; both press Ready.
+  defp start_game(alice_viewport \\ @big, bob_viewport \\ @big) do
+    id = create_game()
+    {:ok, alice, _} = live(tab("tab-alice", alice_viewport), ~p"/five/#{id}")
+    {:ok, bob, _} = live(tab("tab-bob", bob_viewport), ~p"/five/#{id}")
+    bob |> form("#join-form", %{name: "Bob", colour: "red"}) |> render_submit()
+    alice |> element("#ready-button") |> render_click()
+    bob |> element("#ready-button") |> render_click()
+    {id, alice, bob}
+  end
+
   describe "lobby" do
     test "shows the rules, the create form and no open games" do
       {:ok, view, _} = live(tab("tab-alice"), ~p"/five")
@@ -87,11 +98,7 @@ defmodule AgolWeb.FiveLiveTest do
     end
 
     test "two tabs play until one wins" do
-      id = create_game()
-      {:ok, alice, _} = live(tab("tab-alice", @big), ~p"/five/#{id}")
-      {:ok, bob, _} = live(tab("tab-bob", @small), ~p"/five/#{id}")
-
-      bob |> form("#join-form", %{name: "Bob", colour: "red"}) |> render_submit()
+      {_id, alice, bob} = start_game(@big, @small)
 
       # The board fits both windows: 50 x 30 cells; Alice's first cell is in the middle.
       assert_push_event(bob, "five", %{
@@ -127,10 +134,7 @@ defmodule AgolWeb.FiveLiveTest do
     end
 
     test "moves out of turn or not next to a cell are ignored" do
-      id = create_game()
-      {:ok, alice, _} = live(tab("tab-alice"), ~p"/five/#{id}")
-      {:ok, bob, _} = live(tab("tab-bob"), ~p"/five/#{id}")
-      bob |> form("#join-form", %{name: "Bob", colour: "red"}) |> render_submit()
+      {id, alice, bob} = start_game()
       {:ok, game} = Server.get(id)
 
       play(alice, 0, 0)
@@ -139,15 +143,13 @@ defmodule AgolWeb.FiveLiveTest do
     end
 
     test "others can watch a full game but not play" do
-      id = create_game()
-      {:ok, _alice, _} = live(tab("tab-alice"), ~p"/five/#{id}")
-      {:ok, bob, _} = live(tab("tab-bob"), ~p"/five/#{id}")
-      bob |> form("#join-form", %{name: "Bob", colour: "red"}) |> render_submit()
+      {id, _alice, _bob} = start_game()
 
       {:ok, carol, _} = live(tab("tab-carol"), ~p"/five/#{id}")
       assert has_element?(carol, "#five-board")
       assert has_element?(carol, "#turn", "Bob's turn")
       refute render(carol) =~ "(you)"
+      refute has_element?(carol, "#give-up")
 
       {:ok, game} = Server.get(id)
       play(carol, 25, 16)
@@ -155,14 +157,101 @@ defmodule AgolWeb.FiveLiveTest do
     end
 
     test "a reload keeps your seat" do
+      {id, _alice, _bob} = start_game()
+
+      {:ok, bob_again, _} = live(tab("tab-bob"), ~p"/five/#{id}")
+      assert has_element?(bob_again, "#turn", "your turn")
+      assert render(bob_again) =~ "Bob (you)"
+    end
+
+    test "after joining, both get ready on a board size that follows their windows (#022)" do
+      id = create_game()
+      {:ok, alice, _} = live(tab("tab-alice", @big), ~p"/five/#{id}")
+      {:ok, bob, _} = live(tab("tab-bob", @small), ~p"/five/#{id}")
+      bob |> form("#join-form", %{name: "Bob", colour: "red"}) |> render_submit()
+
+      assert has_element?(alice, "#ready h1", "Get ready")
+      assert has_element?(alice, "#board-size", "50 × 30")
+
+      render_hook(bob, "viewport", %{"width" => 1200, "height" => 800})
+      assert has_element?(alice, "#board-size", "60 × 40")
+
+      alice |> element("#ready-button") |> render_click()
+      assert has_element?(alice, "#ready-1", "ready")
+      assert has_element?(alice, "#ready", "Waiting for Bob")
+      refute has_element?(alice, "#ready-button")
+      assert has_element?(bob, "#ready-2", "not ready yet")
+
+      bob |> element("#ready-button") |> render_click()
+      assert has_element?(bob, "#turn", "your turn")
+      assert_push_event(bob, "five", %{width: 60, height: 40, myTurn: "red"})
+    end
+
+    test "spectators see the ready step without a Ready button" do
       id = create_game()
       {:ok, _alice, _} = live(tab("tab-alice"), ~p"/five/#{id}")
       {:ok, bob, _} = live(tab("tab-bob"), ~p"/five/#{id}")
       bob |> form("#join-form", %{name: "Bob", colour: "red"}) |> render_submit()
 
-      {:ok, bob_again, _} = live(tab("tab-bob"), ~p"/five/#{id}")
-      assert has_element?(bob_again, "#turn", "your turn")
-      assert render(bob_again) =~ "Bob (you)"
+      {:ok, carol, _} = live(tab("tab-carol"), ~p"/five/#{id}")
+      assert has_element?(carol, "#ready")
+      refute has_element?(carol, "#ready-button")
+    end
+
+    test "the turn timer counts down from 100 s (#033)" do
+      {_id, alice, bob} = start_game()
+      assert has_element?(bob, "#turn-timer[phx-hook=Countdown]", "100 s")
+      assert has_element?(alice, "#turn-timer[data-ends-in]")
+    end
+
+    test "giving up asks first, then the other player wins (#024)" do
+      {_id, alice, bob} = start_game()
+
+      bob |> element("#give-up") |> render_click()
+      assert has_element?(bob, "#give-up-dialog", "Really give up?")
+      assert has_element?(bob, "#give-up-dialog", "Alice wins the game.")
+
+      bob |> element("#keep-playing") |> render_click()
+      refute has_element?(bob, "#give-up-dialog")
+      assert has_element?(bob, "#turn", "your turn")
+
+      bob |> element("#give-up") |> render_click()
+      bob |> element("#confirm-give-up") |> render_click()
+      assert has_element?(bob, "#result h2", "Alice wins")
+      assert has_element?(alice, "#result h2", "You win!")
+      assert has_element?(alice, "#result", "Bob gave up.")
+      refute has_element?(alice, "#give-up")
+    end
+
+    test "a rematch starts once both want it; the other player starts (#024)" do
+      {_id, alice, bob} = start_game()
+      bob |> element("#give-up") |> render_click()
+      bob |> element("#confirm-give-up") |> render_click()
+
+      alice |> element("#rematch") |> render_click()
+      assert has_element?(alice, "#rematch-status", "Waiting for Bob to accept the rematch.")
+      assert has_element?(bob, "#rematch-status", "Alice wants a rematch.")
+      refute has_element?(alice, "#rematch")
+
+      bob |> element("#rematch") |> render_click()
+      refute has_element?(bob, "#result")
+      # Bob started the board this time, so Alice moves first.
+      assert has_element?(alice, "#turn", "your turn")
+      assert_push_event(alice, "five", %{myTurn: "green", highlight: []})
+    end
+
+    test "the other player sees when someone left, with a countdown (#024)" do
+      {id, alice, bob} = start_game()
+      bob_pid = bob.pid
+      ref = Process.monitor(bob_pid)
+      GenServer.stop(bob_pid)
+      assert_receive {:DOWN, ^ref, _, _, _}
+
+      assert has_element?(alice, "#away-2", "Bob left. Waiting for them:")
+      assert has_element?(alice, "#away-timer-2", "100 s")
+
+      {:ok, _bob_again, _} = live(tab("tab-bob"), ~p"/five/#{id}")
+      refute has_element?(alice, "#away-2")
     end
 
     test "an unknown game shows a way back to the lobby" do

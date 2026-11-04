@@ -1,16 +1,25 @@
 defmodule Agol.FiveInARow.Server do
   @moduledoc """
-  One running Five in a row game (backlog #020–#022).
+  One running Five in a row game (backlog #020–#024, #029, #033).
 
-  Lifecycle: `:waiting` (player 1 created it) → `:playing` (player 2 joined,
-  the board size is fixed to what fits both windows) → `:finished`.
+  Lifecycle:
 
-  Players are identified by a per-tab id (see `assets/js/app.js`), so a reload
-  keeps your seat. Every change is broadcast as `{:five, game}` on `topic(id)`;
-  creating, joining and finishing also notify `lobby_topic/0`.
+    * `:waiting` – player 1 created it and waits for an opponent.
+    * `:ready` – player 2 joined. Both see the board size that fits both
+      windows, updated live as either window is resized (#022). It is fixed
+      once both players pressed Ready.
+    * `:playing` – turns of at most `:turn_timeout` ms each (#033).
+    * `:finished` – five in a row, a draw, or a forfeit: a player gave up, ran
+      out of time, or left for longer than `:leave_timeout` ms (#024). Both
+      players can ask for a rematch on the same board; the player who didn't
+      start last time starts.
 
-  Viewers call `watch/1`; the game stops when nobody has watched it for
-  `:idle_timeout` ms (config `:five_in_a_row`).
+  Players are identified by a per-tab id (see `assets/js/player.ts`), so a
+  reload keeps your seat. Every change is broadcast as `{:five, game}` on
+  `topic(id)`; creating, joining and finishing also notify `lobby_topic/0`.
+
+  Viewers call `watch/2` with their player id. The game stops when nobody has
+  watched it for `:idle_timeout` ms. All timeouts: config `:five_in_a_row`.
   """
   use GenServer, restart: :temporary
 
@@ -20,12 +29,22 @@ defmodule Agol.FiveInARow.Server do
   @registry Agol.FiveInARow.Registry
   @supervisor Agol.FiveInARow.Supervisor
 
+  @type seat :: 1 | 2
   @type player :: %{id: String.t(), name: String.t(), colour: String.t()}
+  @type end_reason :: :five | :draw | :gave_up | :timeout | :left
   @type game :: %{
           id: String.t(),
-          status: :waiting | :playing | :finished,
-          players: %{optional(1 | 2) => player()},
-          rules: Rules.t() | nil
+          status: :waiting | :ready | :playing | :finished,
+          players: %{optional(seat()) => player()},
+          size: {pos_integer(), pos_integer()},
+          ready: [seat()],
+          rules: Rules.t() | nil,
+          end_reason: end_reason() | nil,
+          rematch: [seat()],
+          turn_deadline: integer() | nil,
+          away: %{optional(seat()) => integer()},
+          watchers: non_neg_integer(),
+          created_at: DateTime.t()
         }
 
   def topic(id), do: "five:#{id}"
@@ -47,17 +66,32 @@ defmodule Agol.FiveInARow.Server do
     end
   end
 
-  @doc "Player 2 joins and the game starts. `{:ok, game}` or `{:error, reason}`."
+  @doc "Player 2 joins; both get ready (#022). `{:ok, game}` or `{:error, reason}`."
   def join(id, player, viewport), do: call(id, {:join, player, viewport})
+
+  @doc "A player's window changed size; counts until the board size is fixed."
+  def viewport(id, player_id, viewport), do: call(id, {:viewport, player_id, viewport})
+
+  @doc "A player is ready; the game starts once both are."
+  def ready(id, player_id), do: call(id, {:ready, player_id})
 
   @doc "Places a cell for the player with `player_id`."
   def place(id, player_id, coord), do: call(id, {:place, player_id, coord})
 
+  @doc "The player gives up; the other player wins."
+  def give_up(id, player_id), do: call(id, {:give_up, player_id})
+
+  @doc "The player wants a rematch; it starts once both do."
+  def rematch(id, player_id), do: call(id, {:rematch, player_id})
+
   @doc "The current game, or `{:error, :not_found}`."
   def get(id), do: call(id, :get)
 
-  @doc "Registers the calling process as a viewer (keeps the game alive)."
-  def watch(id), do: call(id, {:watch, self()})
+  @doc """
+  Registers the calling process as a viewer with `player_id` (keeps the game
+  alive). A player without any viewer process counts as away (#024).
+  """
+  def watch(id, player_id \\ nil), do: call(id, {:watch, self(), player_id})
 
   @doc "Open games (waiting for player 2), newest first."
   def list_open do
@@ -73,9 +107,14 @@ defmodule Agol.FiveInARow.Server do
   end
 
   @doc "1 or 2 if `player_id` plays in `game`, else nil."
+  def seat(_game, nil), do: nil
+
   def seat(game, player_id) do
     Enum.find_value(game.players, fn {seat, p} -> if p.id == player_id, do: seat end)
   end
+
+  @doc "The current time in the unit of `turn_deadline` and `away` (ms)."
+  def now, do: System.system_time(:millisecond)
 
   def start_link(opts) do
     GenServer.start_link(__MODULE__, opts, name: {:via, Registry, {@registry, opts[:id]}})
@@ -90,21 +129,31 @@ defmodule Agol.FiveInARow.Server do
       status: :waiting,
       players: %{1 => opts[:player]},
       viewports: %{1 => opts[:viewport]},
+      size: nil,
+      ready: MapSet.new(),
       rules: nil,
+      starter: 1,
+      end_reason: nil,
+      rematch: MapSet.new(),
       created_at: DateTime.utc_now(),
-      viewers: MapSet.new(),
-      idle_timer: nil
+      viewers: %{},
+      idle_timer: nil,
+      turn_timer: nil,
+      turn_deadline: nil,
+      away: %{}
     }
 
-    {:ok, schedule_idle(state)}
+    {:ok, state |> update_size() |> schedule_idle()}
   end
 
   @impl true
   def handle_call(:get, _from, state), do: {:reply, {:ok, public(state)}, state}
 
-  def handle_call({:watch, pid}, _from, state) do
-    unless MapSet.member?(state.viewers, pid), do: Process.monitor(pid)
-    state = %{cancel_idle(state) | viewers: MapSet.put(state.viewers, pid)}
+  def handle_call({:watch, pid, player_id}, _from, state) do
+    unless Map.has_key?(state.viewers, pid), do: Process.monitor(pid)
+    state = %{cancel_idle(state) | viewers: Map.put(state.viewers, pid, player_id)}
+    state = update_away(state)
+    broadcast(state)
     {:reply, {:ok, public(state)}, state}
   end
 
@@ -118,13 +167,44 @@ defmodule Agol.FiveInARow.Server do
 
   def handle_call({:join, _player, _viewport}, _from, state), do: {:reply, {:error, :full}, state}
 
+  def handle_call({:viewport, player_id, viewport}, _from, %{status: status} = state)
+      when status in [:waiting, :ready] do
+    with {:ok, seat} <- find_seat(state, player_id) do
+      state = update_size(%{state | viewports: Map.put(state.viewports, seat, viewport)})
+      broadcast(state)
+      {:reply, {:ok, public(state)}, state}
+    else
+      error -> {:reply, error, state}
+    end
+  end
+
+  def handle_call({:viewport, _player_id, _viewport}, _from, state),
+    do: {:reply, {:error, :size_fixed}, state}
+
+  def handle_call({:ready, player_id}, _from, %{status: :ready} = state) do
+    with {:ok, seat} <- find_seat(state, player_id) do
+      state = %{state | ready: MapSet.put(state.ready, seat)}
+      state = if MapSet.size(state.ready) == 2, do: start_round(state, 1), else: state
+      broadcast(state)
+      {:reply, {:ok, public(state)}, state}
+    else
+      error -> {:reply, error, state}
+    end
+  end
+
+  def handle_call({:ready, _player_id}, _from, state), do: {:reply, {:error, :not_ready}, state}
+
   def handle_call({:place, player_id, coord}, _from, %{status: :playing} = state) do
     with {:ok, seat} <- find_seat(state, player_id),
          {:ok, rules} <- Rules.place(state.rules, seat, coord) do
-      status = if rules.status == :playing, do: :playing, else: :finished
-      state = %{state | rules: rules, status: status}
+      state =
+        case rules.status do
+          :playing -> schedule_turn(%{state | rules: rules})
+          {:won, _, _} -> finish(state, rules, :five)
+          :draw -> finish(state, rules, :draw)
+        end
+
       broadcast(state)
-      if status == :finished, do: broadcast_lobby()
       {:reply, {:ok, public(state)}, state}
     else
       {:error, reason} -> {:reply, {:error, reason}, state}
@@ -134,35 +214,79 @@ defmodule Agol.FiveInARow.Server do
   def handle_call({:place, _player_id, _coord}, _from, state),
     do: {:reply, {:error, :not_playing}, state}
 
+  def handle_call({:give_up, player_id}, _from, %{status: :playing} = state) do
+    with {:ok, seat} <- find_seat(state, player_id) do
+      state = forfeit(state, seat, :gave_up)
+      {:reply, {:ok, public(state)}, state}
+    else
+      error -> {:reply, error, state}
+    end
+  end
+
+  def handle_call({:give_up, _player_id}, _from, state),
+    do: {:reply, {:error, :not_playing}, state}
+
+  def handle_call({:rematch, player_id}, _from, %{status: :finished} = state) do
+    with {:ok, seat} <- find_seat(state, player_id) do
+      state = %{state | rematch: MapSet.put(state.rematch, seat)}
+
+      state =
+        if MapSet.size(state.rematch) == 2,
+          do: start_round(state, Rules.other(state.starter)),
+          else: state
+
+      broadcast(state)
+      {:reply, {:ok, public(state)}, state}
+    else
+      error -> {:reply, error, state}
+    end
+  end
+
+  def handle_call({:rematch, _player_id}, _from, state),
+    do: {:reply, {:error, :not_finished}, state}
+
   @impl true
   def handle_info({:DOWN, _ref, :process, pid, _reason}, state) do
-    state = %{state | viewers: MapSet.delete(state.viewers, pid)}
-    {:noreply, if(MapSet.size(state.viewers) == 0, do: schedule_idle(state), else: state)}
+    state = %{state | viewers: Map.delete(state.viewers, pid)} |> update_away()
+    broadcast(state)
+    {:noreply, if(map_size(state.viewers) == 0, do: schedule_idle(state), else: state)}
   end
 
   def handle_info(:idle, %{viewers: viewers} = state) do
-    if MapSet.size(viewers) == 0 do
+    if map_size(viewers) == 0 do
       {:stop, :normal, state}
     else
       {:noreply, %{state | idle_timer: nil}}
     end
   end
 
+  def handle_info({:turn_timeout, ref}, %{turn_timer: ref, status: :playing} = state),
+    do: {:noreply, forfeit(state, state.rules.turn, :timeout)}
+
+  def handle_info({:leave_timeout, seat, deadline}, %{status: :playing} = state) do
+    if state.away[seat] == deadline,
+      do: {:noreply, forfeit(state, seat, :left)},
+      else: {:noreply, state}
+  end
+
+  # Stale timers: the turn was played, the player came back or the game is over.
+  def handle_info({:turn_timeout, _ref}, state), do: {:noreply, state}
+  def handle_info({:leave_timeout, _seat, _deadline}, state), do: {:noreply, state}
+
   @impl true
   def terminate(_reason, _state), do: broadcast_lobby()
 
   defp do_join(state, player, viewport, allowed) do
     with {:ok, player} <- validate_player(player, allowed) do
-      config = Application.fetch_env!(:agol, :board)
-      {width, height} = common_size([state.viewports[1], viewport], config)
-
-      state = %{
-        state
-        | status: :playing,
-          players: Map.put(state.players, 2, player),
-          viewports: Map.put(state.viewports, 2, viewport),
-          rules: Rules.new(width, height)
-      }
+      state =
+        %{
+          state
+          | status: :ready,
+            players: Map.put(state.players, 2, player),
+            viewports: Map.put(state.viewports, 2, viewport)
+        }
+        |> update_size()
+        |> update_away()
 
       broadcast(state)
       broadcast_lobby()
@@ -172,12 +296,86 @@ defmodule Agol.FiveInARow.Server do
     end
   end
 
-  # The board both players can see in full (#022): the smaller width and height.
-  defp common_size(viewports, config) do
-    viewports
-    |> Enum.map(&BoardSize.fit(&1, config))
-    |> Enum.reduce(fn {w, h}, {mw, mh} -> {min(w, mw), min(h, mh)} end)
+  # A new round on the fixed board size, with `first` starting.
+  defp start_round(state, first) do
+    {width, height} = state.size
+
+    %{
+      state
+      | status: :playing,
+        rules: Rules.new(width, height, first),
+        starter: first,
+        end_reason: nil,
+        rematch: MapSet.new()
+    }
+    |> schedule_turn()
+    |> update_away()
   end
+
+  defp forfeit(state, seat, reason) do
+    {:ok, rules} = Rules.forfeit(state.rules, seat)
+    state = finish(state, rules, reason)
+    broadcast(state)
+    state
+  end
+
+  defp finish(state, rules, reason) do
+    broadcast_lobby()
+
+    %{cancel_turn(state) | rules: rules, status: :finished, end_reason: reason}
+    |> update_away()
+  end
+
+  # The board both players can see in full (#022): the smaller width and height.
+  defp update_size(state) do
+    config = Application.fetch_env!(:agol, :board)
+
+    size =
+      state.viewports
+      |> Map.values()
+      |> Enum.map(&BoardSize.fit(&1, config))
+      |> Enum.reduce(fn {w, h}, {mw, mh} -> {min(w, mw), min(h, mh)} end)
+
+    %{state | size: size}
+  end
+
+  # Players without a viewer process are away. While playing, each away player
+  # gets `:leave_timeout` ms to come back, otherwise they lose (#024).
+  defp update_away(%{status: :playing} = state) do
+    present = state.viewers |> Map.values() |> MapSet.new()
+
+    away =
+      Map.new(state.players, fn {seat, player} ->
+        cond do
+          MapSet.member?(present, player.id) -> {seat, nil}
+          deadline = state.away[seat] -> {seat, deadline}
+          true -> {seat, start_leave_timer(seat)}
+        end
+      end)
+      |> Map.reject(fn {_seat, deadline} -> is_nil(deadline) end)
+
+    %{state | away: away}
+  end
+
+  defp update_away(state), do: %{state | away: %{}}
+
+  defp start_leave_timer(seat) do
+    timeout = config(:leave_timeout)
+    deadline = now() + timeout
+    Process.send_after(self(), {:leave_timeout, seat, deadline}, timeout)
+    deadline
+  end
+
+  defp schedule_turn(state) do
+    state = cancel_turn(state)
+    timeout = config(:turn_timeout)
+    ref = make_ref()
+    Process.send_after(self(), {:turn_timeout, ref}, timeout)
+    %{state | turn_timer: ref, turn_deadline: now() + timeout}
+  end
+
+  # The timer message is ignored once the ref no longer matches.
+  defp cancel_turn(state), do: %{state | turn_timer: nil, turn_deadline: nil}
 
   defp validate_player(player, allowed) do
     name = player |> Map.get(:name, "") |> to_string() |> String.trim() |> String.slice(0, 20)
@@ -198,12 +396,39 @@ defmodule Agol.FiveInARow.Server do
     end
   end
 
-  defp public(state), do: Map.take(state, [:id, :status, :players, :rules, :created_at])
+  defp public(state) do
+    state
+    |> Map.take([
+      :id,
+      :status,
+      :players,
+      :size,
+      :rules,
+      :end_reason,
+      :turn_deadline,
+      :away,
+      :created_at
+    ])
+    |> Map.merge(%{
+      ready: state.ready |> MapSet.to_list() |> Enum.sort(),
+      rematch: state.rematch |> MapSet.to_list() |> Enum.sort(),
+      watchers: watchers(state)
+    })
+  end
+
+  # Spectators (#029): distinct viewers that aren't one of the players.
+  defp watchers(state) do
+    player_ids = state.players |> Map.values() |> Enum.map(& &1.id)
+
+    state.viewers
+    |> Enum.reject(fn {_pid, id} -> id in player_ids end)
+    |> Enum.uniq_by(fn {pid, id} -> id || pid end)
+    |> length()
+  end
 
   defp schedule_idle(state) do
     state = cancel_idle(state)
-    timeout = Application.fetch_env!(:agol, :five_in_a_row)[:idle_timeout]
-    %{state | idle_timer: Process.send_after(self(), :idle, timeout)}
+    %{state | idle_timer: Process.send_after(self(), :idle, config(:idle_timeout))}
   end
 
   defp cancel_idle(%{idle_timer: nil} = state), do: state
@@ -212,6 +437,8 @@ defmodule Agol.FiveInARow.Server do
     Process.cancel_timer(state.idle_timer)
     %{state | idle_timer: nil}
   end
+
+  defp config(key), do: Application.fetch_env!(:agol, :five_in_a_row) |> Keyword.fetch!(key)
 
   defp broadcast(state),
     do: Phoenix.PubSub.broadcast(Agol.PubSub, topic(state.id), {:five, public(state)})

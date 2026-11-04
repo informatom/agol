@@ -1,8 +1,12 @@
 defmodule AgolWeb.FiveGameLive do
   @moduledoc """
-  One Five in a row game (backlog #020–#022): waiting with a share link,
-  joining (nickname + contrasting colour), playing on the board, and the result.
+  One Five in a row game (backlog #020–#024, #033): waiting with a share link,
+  joining (nickname + contrasting colour), getting ready (live board size),
+  playing on the board with a turn timer, giving up, the result and a rematch.
   Visitors who aren't one of the two players watch.
+
+  The window size is pushed by the `Viewport` hook on this page; countdowns
+  are ticked in the browser by the `Countdown` hook.
   """
   use AgolWeb, :live_view
 
@@ -12,13 +16,21 @@ defmodule AgolWeb.FiveGameLive do
 
   @impl true
   def mount(%{"id" => id}, _session, socket) do
-    socket = assign(socket, id: id, page_title: "Five in a row", game: nil, seat: nil, error: nil)
+    socket =
+      assign(socket,
+        id: id,
+        page_title: "Five in a row",
+        game: nil,
+        seat: nil,
+        error: nil,
+        confirm_give_up: false
+      )
 
     if connected?(socket) do
       params = get_connect_params(socket)
       socket = assign(socket, player_id: params["player"], viewport: params["viewport"])
 
-      case Server.watch(id) do
+      case Server.watch(id, params["player"]) do
         {:ok, game} ->
           Phoenix.PubSub.subscribe(Agol.PubSub, Server.topic(id))
           send(self(), :push)
@@ -56,9 +68,46 @@ defmodule AgolWeb.FiveGameLive do
     {:noreply, socket}
   end
 
+  # From the Viewport hook; only counts while the board size isn't fixed yet.
+  def handle_event("viewport", viewport, socket) do
+    _ = Server.viewport(socket.assigns.id, socket.assigns.player_id, viewport)
+    {:noreply, assign(socket, viewport: viewport)}
+  end
+
+  def handle_event("ready", _params, socket) do
+    _ = Server.ready(socket.assigns.id, socket.assigns.player_id)
+    {:noreply, socket}
+  end
+
+  def handle_event("ask_give_up", _params, socket),
+    do: {:noreply, assign(socket, confirm_give_up: true)}
+
+  def handle_event("cancel_give_up", _params, socket),
+    do: {:noreply, assign(socket, confirm_give_up: false)}
+
+  def handle_event("give_up", _params, socket) do
+    _ = Server.give_up(socket.assigns.id, socket.assigns.player_id)
+    {:noreply, assign(socket, confirm_give_up: false)}
+  end
+
+  def handle_event("rematch", _params, socket) do
+    _ = Server.rematch(socket.assigns.id, socket.assigns.player_id)
+    {:noreply, socket}
+  end
+
   @impl true
-  def handle_info({:five, game}, socket),
-    do: {:noreply, socket |> assign_game(game) |> push_board()}
+  def handle_info({:five, game}, socket) do
+    # Only redraw the board when it changed, not for watchers coming and going.
+    old = socket.assigns.game
+    socket = assign_game(socket, game)
+
+    changed? =
+      not is_map(old) or old.rules != game.rules or old.status != game.status
+
+    socket = if changed?, do: push_board(socket), else: socket
+    socket = if game.status != :playing, do: assign(socket, confirm_give_up: false), else: socket
+    {:noreply, socket}
+  end
 
   def handle_info(:push, socket), do: {:noreply, push_board(socket)}
 
@@ -103,10 +152,17 @@ defmodule AgolWeb.FiveGameLive do
   defp error_text(:already_joined), do: "You are already in this game."
   defp error_text(_), do: "Something went wrong, please try again."
 
+  defp seconds_left(nil), do: 0
+  defp seconds_left(deadline), do: max(0, ceil((deadline - Server.now()) / 1000))
+
   @impl true
   def render(assigns) do
     ~H"""
-    <div class="agol-screen h-screen overflow-hidden bg-base-100 text-base-content flex items-center justify-center p-4">
+    <div
+      id="five-game"
+      phx-hook="Viewport"
+      class="agol-screen h-screen overflow-hidden bg-base-100 text-base-content flex items-center justify-center p-4"
+    >
       <.corner />
       {render_state(assigns)}
       <Layouts.flash_group flash={@flash} />
@@ -201,6 +257,45 @@ defmodule AgolWeb.FiveGameLive do
     """
   end
 
+  defp render_state(%{game: %{status: :ready}} = assigns) do
+    assigns = assign(assigns, players: assigns.game.players, size: assigns.game.size)
+
+    ~H"""
+    <div id="ready" class="agol-panel bg-base-100 rounded-box p-6 space-y-4 w-full max-w-lg">
+      <h1 class="agol-glow text-lg font-semibold">Get ready</h1>
+      <p class="agol-prompt">
+        The board fits both windows: <span id="board-size">{elem(@size, 0)} × {elem(@size, 1)}</span>
+        cells. Resize your window to change it; it is fixed once both players are ready.
+      </p>
+      <ul class="space-y-1">
+        <li
+          :for={seat <- [1, 2]}
+          id={"ready-#{seat}"}
+          class="flex items-center justify-between gap-2 rounded-box border border-base-300 px-3 py-2"
+        >
+          <span><.swatch colour={@players[seat].colour} /> {player_label(@players[seat], seat, @seat)}</span>
+          <span :if={seat in @game.ready} class="text-sm">
+            <.icon name="tabler-check" class="size-4" /> ready
+          </span>
+          <span :if={seat not in @game.ready} class="text-sm opacity-75">not ready yet</span>
+        </li>
+      </ul>
+      <button
+        :if={@seat && @seat not in @game.ready}
+        id="ready-button"
+        type="button"
+        class="btn btn-primary"
+        phx-click="ready"
+      >
+        <.icon name="tabler-player-play" class="size-4" /> Ready
+      </button>
+      <p :if={@seat && @seat in @game.ready} class="agol-prompt agol-cursor text-sm">
+        Waiting for {@players[other_seat(@seat)].name}
+      </p>
+    </div>
+    """
+  end
+
   defp render_state(assigns) do
     assigns = assign(assigns, rules: assigns.game.rules, players: assigns.game.players)
 
@@ -224,7 +319,62 @@ defmodule AgolWeb.FiveGameLive do
           <.swatch colour={@players[1].colour} /> {player_label(@players[1], 1, @seat)} vs
           <.swatch colour={@players[2].colour} /> {player_label(@players[2], 2, @seat)} ·
           <span id="turn">{turn_text(@game, @seat)}</span>
+          <span :if={@game.status == :playing}>
+            · <.countdown id="turn-timer" deadline={@game.turn_deadline} />
+          </span>
         </span>
+      </div>
+
+      <button
+        :if={@game.status == :playing and @seat}
+        id="give-up"
+        type="button"
+        class="agol-panel absolute bottom-3 left-3 btn btn-sm btn-outline bg-base-100"
+        phx-click="ask_give_up"
+      >
+        <.icon name="tabler-flag" class="size-4" /> Give up
+      </button>
+
+      <div
+        :for={{seat, deadline} <- @game.away}
+        :if={@game.status == :playing}
+        id={"away-#{seat}"}
+        class="agol-panel absolute top-16 left-3 bg-base-100 text-base-content px-4 py-2 rounded-box text-sm"
+      >
+        <span class="agol-prompt">
+          {away_text(@players[seat], seat, @seat)}
+          <.countdown id={"away-timer-#{seat}"} deadline={deadline} />
+        </span>
+      </div>
+
+      <div
+        :if={@confirm_give_up}
+        id="give-up-dialog"
+        class="absolute inset-0 flex items-center justify-center bg-base-100/60"
+        phx-window-keydown="cancel_give_up"
+        phx-key="Escape"
+      >
+        <div
+          role="dialog"
+          aria-labelledby="give-up-title"
+          class="agol-panel bg-base-100 text-base-content rounded-box p-6 space-y-4 max-w-md"
+        >
+          <h2 id="give-up-title" class="agol-glow text-lg font-semibold">Really give up?</h2>
+          <p class="agol-prompt">{@players[other_seat(@seat)].name} wins the game.</p>
+          <div class="flex flex-wrap gap-2">
+            <button id="confirm-give-up" type="button" class="btn btn-primary" phx-click="give_up">
+              <.icon name="tabler-flag" class="size-4" /> Give up
+            </button>
+            <button
+              id="keep-playing"
+              type="button"
+              class="btn btn-outline"
+              phx-click="cancel_give_up"
+            >
+              Keep playing
+            </button>
+          </div>
+        </div>
       </div>
 
       <div
@@ -235,8 +385,23 @@ defmodule AgolWeb.FiveGameLive do
         <div class="agol-panel bg-base-100 text-base-content rounded-box p-6 space-y-4 max-w-md">
           <h2 class="agol-glow text-lg font-semibold">{result_title(@game, @seat)}</h2>
           <p class="agol-prompt agol-cursor">{result_text(@game)}</p>
+          <p :if={rematch_text(@game, @seat)} id="rematch-status" class="text-sm">
+            {rematch_text(@game, @seat)}
+          </p>
           <div class="flex flex-wrap gap-2">
-            <.link navigate={~p"/five"} class="btn btn-primary">
+            <button
+              :if={@seat && @seat not in @game.rematch}
+              id="rematch"
+              type="button"
+              class="btn btn-primary"
+              phx-click="rematch"
+            >
+              <.icon name="tabler-refresh" class="size-4" /> Rematch
+            </button>
+            <.link
+              navigate={~p"/five"}
+              class={["btn", if(@seat, do: "btn-outline", else: "btn-primary")]}
+            >
               <.icon name="tabler-users" class="size-4" /> Back to the lobby
             </.link>
             <.link navigate="/" class="btn btn-outline">
@@ -267,6 +432,49 @@ defmodule AgolWeb.FiveGameLive do
   defp result_text(%{rules: %{status: :draw, moves: moves}}),
     do: "No legal move left after #{length(moves)} cells."
 
+  defp result_text(%{end_reason: :gave_up, rules: %{status: {:won, winner, _}}} = game),
+    do: "#{loser_name(game, winner)} gave up."
+
+  defp result_text(%{end_reason: :timeout, rules: %{status: {:won, winner, _}}} = game),
+    do: "#{loser_name(game, winner)} ran out of time."
+
+  defp result_text(%{end_reason: :left, rules: %{status: {:won, winner, _}}} = game),
+    do: "#{loser_name(game, winner)} left the game."
+
   defp result_text(%{rules: %{status: {:won, _, line}, moves: moves}}),
     do: "#{length(line)} in a row after #{length(moves)} cells."
+
+  defp loser_name(game, winner), do: game.players[other_seat(winner)].name
+
+  defp rematch_text(%{rematch: []}, _seat), do: nil
+
+  defp rematch_text(%{rematch: [seat]} = game, seat),
+    do: "Waiting for #{game.players[other_seat(seat)].name} to accept the rematch."
+
+  defp rematch_text(%{rematch: [other]} = game, _seat),
+    do: "#{game.players[other].name} wants a rematch."
+
+  defp rematch_text(_game, _seat), do: nil
+
+  defp away_text(_player, seat, seat), do: "You were away. Back in time:"
+  defp away_text(player, _seat, _viewer), do: "#{player.name} left. Waiting for them:"
+
+  defp other_seat(seat), do: Rules.other(seat)
+
+  attr :id, :string, required: true
+  attr :deadline, :integer, default: nil
+
+  # Seconds left until `deadline`; the Countdown hook keeps it ticking.
+  defp countdown(assigns) do
+    assigns = assign(assigns, seconds: seconds_left(assigns.deadline))
+
+    ~H"""
+    <span
+      id={@id}
+      phx-hook="Countdown"
+      data-ends-in={@deadline && @deadline - Server.now()}
+      class="tabular-nums"
+    >{@seconds} s</span>
+    """
+  end
 end

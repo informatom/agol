@@ -167,4 +167,26 @@ defmodule Agol.FiveInARow.RulesTest do
       assert Rules.legal_moves(game) == MapSet.new()
     end
   end
+
+  describe "who starts (#024 rematch)" do
+    test "player 2 can start: their cell is in the middle and player 1 moves next" do
+      game = Rules.new(9, 7, 2)
+      assert game.cells == %{{4, 3} => 2}
+      assert game.turn == 1
+      assert game.moves == [{2, {4, 3}}]
+    end
+  end
+
+  describe "forfeit (#024 give up / leave, #033 time out)" do
+    test "the other player wins with an empty line" do
+      game = Rules.new(9, 7)
+      assert {:ok, %{status: {:won, 1, []}}} = Rules.forfeit(game, 2)
+      assert {:ok, %{status: {:won, 2, []}}} = Rules.forfeit(game, 1)
+    end
+
+    test "a finished game can't be forfeited" do
+      {:ok, game} = Rules.forfeit(Rules.new(9, 7), 2)
+      assert {:error, :game_over} = Rules.forfeit(game, 1)
+    end
+  end
 end
