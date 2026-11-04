@@ -31,6 +31,17 @@ defmodule AgolWeb.PwaTest do
     assert html =~ ~s(name="theme-color")
   end
 
+  # In production ~p"/file" becomes /file-<hash>.ext, which Plug.Static's `only`
+  # list doesn't serve for top-level files (only whole folders like icons/).
+  # Dev and test don't digest, so the page test above can't catch it.
+  test "the layout doesn't digest top-level static files" do
+    layout = File.read!("lib/agol_web/components/layouts/root.html.heex")
+
+    for file <- AgolWeb.static_paths(), String.contains?(file, ".") do
+      refute layout =~ ~s(~p"/#{file}"), "link /#{file} without ~p"
+    end
+  end
+
   test "the offline page is served", %{conn: conn} do
     assert conn |> get("/offline.html") |> response(200) =~ "No connection"
   end
