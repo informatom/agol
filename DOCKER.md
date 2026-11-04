@@ -153,6 +153,18 @@ docker compose exec db pg_dump -U postgres agol | gzip > agol-$(date +%F).sql.gz
   bar, and the proxy must forward WebSockets.
 * **Redirect loop:** the proxy doesn't send `X-Forwarded-Proto: https` (see
   Reverse proxy).
+* **A new subdomain doesn't resolve yet** ("Name or service not known"),
+  although the server already works: a resolver looked the name up before
+  the DNS record existed and now caches "doesn't exist", for up to the
+  domain's negative TTL (the last number of its SOA record, one hour for
+  mittenin.at). Restarting the local DNS server doesn't help when the
+  upstream resolver (e.g. Quad9) holds it. Check with
+  `dig agol.mittenin.at @1.1.1.1` (works) against `@9.9.9.9` (still
+  `NXDOMAIN`), and test the server directly with
+  `curl --resolve agol.mittenin.at:443:<server IP> https://agol.mittenin.at/`.
+  Until the cache expires, use a DNS rewrite in AdGuard Home (Filters → DNS
+  rewrites) or a temporary `/etc/hosts` line, and remove it afterwards.
+  Next time, create the DNS record before opening the name anywhere.
 * **Port already in use:** set another `APP_PORT` in `.env` and in the
   `Caddyfile`.
 * **Start from scratch:** `docker compose down -v` deletes the database volume;
